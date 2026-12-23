@@ -1,0 +1,31 @@
+// SQLite embutido no Node. IDs do Discord são sempre TEXT e datas são milissegundos (INTEGER).
+const { DatabaseSync } = require('node:sqlite');
+
+const ESQUEMA = `
+CREATE TABLE IF NOT EXISTS config (guild TEXT, modulo TEXT, valor TEXT NOT NULL, PRIMARY KEY (guild, modulo));
+CREATE TABLE IF NOT EXISTS casos (
+  guild TEXT, numero INTEGER, usuario TEXT, autor TEXT, tipo TEXT, motivo TEXT, origem TEXT,
+  criado_em INTEGER, expira_em INTEGER, anulado INTEGER DEFAULT 0, PRIMARY KEY (guild, numero));
+CREATE INDEX IF NOT EXISTS casos_usuario ON casos (guild, usuario, criado_em);
+CREATE TABLE IF NOT EXISTS temporarias (guild TEXT, usuario TEXT, tipo TEXT, expira_em INTEGER, caso INTEGER, PRIMARY KEY (guild, usuario, tipo));
+CREATE TABLE IF NOT EXISTS quarentenas (guild TEXT, usuario TEXT, cargos TEXT NOT NULL, criado_em INTEGER, PRIMARY KEY (guild, usuario));
+`;
+
+function abrirBanco(arquivo) {
+  const sql = new DatabaseSync(arquivo);
+  sql.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
+  sql.exec(ESQUEMA);
+  const cache = new Map();
+  const prep = (q) => { if (!cache.has(q)) cache.set(q, sql.prepare(q)); return cache.get(q); };
+  return {
+    sql,
+    exec: (q) => sql.exec(q),
+    run: (q, ...p) => prep(q).run(...p),
+    get: (q, ...p) => prep(q).get(...p),
+    all: (q, ...p) => prep(q).all(...p),
+    iterar: (q, ...p) => sql.prepare(q).iterate(...p), // para tabelas grandes, sem carregar tudo
+    transacao(fn) { sql.exec('BEGIN'); try { const r = fn(); sql.exec('COMMIT'); return r; } catch (e) { sql.exec('ROLLBACK'); throw e; } },
+    fechar: () => { cache.clear(); sql.close(); },
+  };
+}
+module.exports = { abrirBanco };

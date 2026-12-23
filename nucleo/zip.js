@@ -1,0 +1,64 @@
+// Gravador de ZIP em streaming (sem dependências). Lê cada arquivo aos poucos; nada fica inteiro na memória.
+const fs = require('node:fs');
+const zlib = require('node:zlib');
+const { pipeline } = require('node:stream/promises');
+
+const LIMITE = 0xffffffff; // sem ZIP64: 4 GB e 65 mil arquivos
+const dataDos = (d) => [((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xffff, (((Math.max(d.getFullYear(), 1980) - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xffff];
+
+async function criarZip(arquivo) {
+  const fh = await fs.promises.open(arquivo, 'w', 0o600);
+  const entradas = []; let pos = 0;
+  const gravar = async (buf) => {
+    if (pos + buf.length > LIMITE) throw new Error('O ZIP passaria de 4 GB. Exporte um período menor.');
+    let feito = 0;
+    while (feito < buf.length) feito += (await fh.write(buf, feito, buf.length - feito, pos + feito)).bytesWritten;
+    pos += buf.length;
+  };
+  const cabecalho = (e, central) => {
+    const nome = Buffer.from(e.nome, 'utf8');
+    const b = Buffer.alloc(central ? 46 : 30); let o = 0;
+    const u16 = (v) => { b.writeUInt16LE(v, o); o += 2; }; const u32 = (v) => { b.writeUInt32LE(v, o); o += 4; };
+    u32(central ? 0x02014b50 : 0x04034b50); if (central) u16(20);
+    u16(20); u16(0x0800); u16(e.metodo); u16(e.hora); u16(e.dia); u32(e.crc); u32(e.comprimido); u32(e.tamanho); u16(nome.length); u16(0);
+    if (central) { u16(0); u16(0); u16(0); u32(0); u32(e.inicio); }
+    return Buffer.concat([b, nome]);
+  };
+  return {
+    entradas,
+    tamanho: () => pos,
+    // origem: caminho de um arquivo, ou Buffer.
+    async adicionar(nome, origem, { comprimir = true } = {}) {
+      if (/^([/\\]|[a-z]:)|(^|[/\\])\.\.([/\\]|$)/i.test(nome)) throw new Error(`Nome inválido no ZIP: ${nome}`);
+      if (entradas.length >= 65_534) throw new Error('Arquivos demais para um ZIP. Exporte um período menor.');
+      const [hora, dia] = dataDos(new Date());
+      const e = { nome: nome.replaceAll('\\', '/'), metodo: comprimir ? 8 : 0, hora, dia, crc: 0, comprimido: 0, tamanho: 0, inicio: pos };
+      await gravar(cabecalho(e));
+      const dados = pos;
+      await pipeline(
+        Buffer.isBuffer(origem) ? [origem] : fs.createReadStream(origem),
+        async function* contar(fonte) { for await (const c of fonte) { e.crc = zlib.crc32(c, e.crc); e.tamanho += c.length; yield c; } },
+        ...(comprimir ? [zlib.createDeflateRaw({ level: 6 })] : []),
+        async (fonte) => { for await (const c of fonte) await gravar(c); },
+      );
+      if (e.tamanho > LIMITE) throw new Error('Arquivo grande demais para o ZIP.');
+      e.comprimido = pos - dados;
+      const h = cabecalho(e);
+      await fh.write(h, 0, h.length, e.inicio); // agora com CRC e tamanhos reais
+      entradas.push(e);
+      return e;
+    },
+    async fechar() {
+      const inicio = pos;
+      for (const e of entradas) await gravar(cabecalho(e, true));
+      const f = Buffer.alloc(22);
+      f.writeUInt32LE(0x06054b50, 0); f.writeUInt16LE(entradas.length, 8); f.writeUInt16LE(entradas.length, 10);
+      f.writeUInt32LE(pos - inicio, 12); f.writeUInt32LE(inicio, 16);
+      await gravar(f);
+      await fh.close();
+      return pos;
+    },
+    abortar: () => fh.close().catch(() => {}),
+  };
+}
+module.exports = { criarZip };

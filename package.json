@@ -1,0 +1,9 @@
+{
+  "name": "bot-verificacao",
+  "version": "0.3.0",
+  "private": true,
+  "main": "index.js",
+  "engines": { "node": ">=22.13" },
+  "scripts": { "start": "node --disable-warning=ExperimentalWarning index.js", "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=4 \"testes/*.test.js\"" },
+  "dependencies": { "discord.js": "^14.28.1" }
+}
