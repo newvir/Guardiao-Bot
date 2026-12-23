@@ -13,13 +13,14 @@ Este guia explica como instalar, configurar e usar tudo. Há também um vídeo c
 7. [Denúncias, limpeza e registros](#7-denúncias-limpeza-e-registros)
 8. [Atendimento por mensagem privada](#8-atendimento-por-mensagem-privada)
 9. [Permissões, canais e cargos em lote](#9-permissões-canais-e-cargos-em-lote)
-10. [Backup e anti-nuke](#10-backup-e-anti-nuke)
-11. [Copiar o servidor para outro](#11-copiar-o-servidor-para-outro)
-12. [Salvar tudo num arquivo](#12-salvar-tudo-num-arquivo)
-13. [Deixar ligado 24 horas](#13-deixar-ligado-24-horas)
-14. [Problemas comuns](#14-problemas-comuns)
-15. [Todos os comandos](#15-todos-os-comandos)
-16. [Todas as opções do /config](#16-todas-as-opções-do-config)
+10. [Modelos, manutenção, aparência e tags](#10-modelos-manutenção-aparência-e-tags)
+11. [Backup e anti-nuke](#11-backup-e-anti-nuke)
+12. [Copiar o servidor para outro](#12-copiar-o-servidor-para-outro)
+13. [Salvar tudo num arquivo](#13-salvar-tudo-num-arquivo)
+14. [Deixar ligado 24 horas](#14-deixar-ligado-24-horas)
+15. [Problemas comuns](#15-problemas-comuns)
+16. [Todos os comandos](#16-todos-os-comandos)
+17. [Todas as opções do /config](#17-todas-as-opções-do-config)
 
 ## 1. Instalar ou atualizar
 
@@ -67,6 +68,8 @@ Sua verificação +18 continua valendo. Não precisa rodar `/configurar` de novo
 Várias regras têm três modos: **Desligado**, **Só avisar a equipe** e **Agir**. Comece em "Só avisar", veja os alertas por alguns dias e só então mude para "Agir".
 
 **Quem vê os comandos da staff:** quem tem a permissão **Aplicar castigo** no Discord. Para liberar um cargo sem ela, use Configurações do servidor > Integrações.
+
+**Vários servidores:** o mesmo bot funciona em quantos servidores você quiser, com um só programa ligado. Cada um tem sua própria configuração, punições, registros e backups. Use o link de convite em cada servidor e rode `/instalar` lá.
 
 ## 3. Verificação +18
 
@@ -223,7 +226,100 @@ A mensagem de banimento passa a levar esse convite.
 
 Depois de `|` vêm os detalhes: `ver:`, `escrever:`, `+18`, `lento:`, `tópico:`, `limite:`, `cor:`, `separado`, `mencionável`.
 
-## 10. Backup e anti-nuke
+## 10. Modelos, manutenção, aparência e tags
+
+### Começar por um modelo: `/modelos`
+
+| Modelo | Para quê |
+|---|---|
+| **Simples** | O básico: avisos, conversa, mídias e voz |
+| **Amigos** | Grupo pequeno, com rolês, memes e fotos |
+| **Jogos** | Regras, procurando time, dicas e salas por tamanho de grupo |
+| **Estudos** | Avisos, dúvidas, materiais, matérias e salas de foco |
+| **Comunidade** | Servidor aberto, com regras, sugestões, eventos e suporte |
+| **Criador de conteúdo** | Lives, redes sociais, fan-arts e área de apoiadores |
+
+Todos os modelos têm um canal **#comandos**, para os comandos dos bots não atrapalharem a conversa.
+
+1. Escolha o modelo e veja a lista de canais. Nenhum nome tem emoji.
+2. **Área da equipe** vem desligada. Ligada, cria o cargo Moderador e canais privados.
+3. Diga o que fazer com os canais de hoje:
+   - **Manter:** só acrescenta. É o padrão.
+   - **Arquivar:** guarda os antigos com o histórico.
+   - **Apagar:** começa do zero. Só o dono, digitando o nome do servidor. **As mensagens não voltam.**
+4. Clique em **Criar**.
+
+Cargos antigos, canais da equipe, da verificação e os usados pelo bot nunca são apagados. Só administradores escrevem em canais de aviso, ou o Moderador, se a área da equipe estiver ligada.
+
+### Arquivar canais: `/canal`
+
+- `/canal arquivar` move um canal, ou todos os de uma categoria, para **Arquivados**. O histórico fica, e só administradores veem.
+- `/canal desarquivar` devolve ao lugar e às permissões de antes.
+- `/canal arquivados` mostra a lista.
+- Para outros cargos verem os arquivados: `/config` > Modelos, arquivo e manutenção > **Quem vê canais arquivados**.
+
+### Fechar o servidor: `/servidor`
+
+- `/servidor manutencao` esconde todos os canais e deixa só um com o aviso. Com `conversa`, as pessoas podem falar nele. Com `duracao`, reabre sozinho.
+- `/servidor arquivar` faz o mesmo, com um aviso de que o servidor foi encerrado.
+- `/servidor reabrir` devolve tudo como estava. `/servidor status` mostra a situação.
+
+Administradores continuam vendo tudo. Os cargos da staff veem os canais que já viam. Canais privados em que o bot não entra não podem ser escondidos, e a prévia avisa quais são.
+
+### Promover alguém: `/copiar-cargos`
+
+Escolha **de** quem copiar e **para** quem. A pessoa recebe os mesmos cargos e as permissões pessoais em canais. Com `deixar_igual`, também perde os cargos que a outra não tem. Há prévia, alerta para permissões perigosas e botão **Desfazer**.
+
+O cargo +18 não é copiado: cada pessoa faz a própria verificação. Para copiar permissões de um **cargo** ou **canal**, use `/estrutura`.
+
+### Enfeitar ou limpar nomes: `/decorar`
+
+1. Escolha o que mudar: todos os canais, categorias ou cargos, só alguns, ou os canais de certas categorias.
+2. Escolha o estilo. A prévia mostra o antes e depois.
+3. Ajuste os botões e clique em **Aplicar**.
+
+| Botão | O que faz |
+|---|---|
+| **Emoji** | Automático pelo nome (`memes` vira 😂), um só para todos, ou nenhum |
+| **Lado** | Começo, fim ou os dois |
+| **Letra** | Normal, MAIÚSCULAS, ᴍɪɴɪ ou 𝗻𝗲𝗴𝗿𝗶𝘁𝗼 |
+| **Desfazer última** | Volta até 10 mudanças |
+| **Nomes originais** | Volta ao nome de antes do primeiro enfeite |
+
+Exemplos: `💬・geral`, `💬┃geral`, `「💬」geral`, `╭・💬・geral`, `─── VOZ ───`, `╭── VOZ ──╮`, `【 VOZ 】`, `[Membro]`, `✦ Membro`. Em **Meu próprio enfeite**, você digita o que vai antes e depois.
+
+**Para limpar:** escolha **Tirar só os emojis** ou **Tirar tudo e deixar simples**. Funciona também com enfeites que não foram feitos pelo bot.
+
+**Bom saber**
+
+- O Discord só deixa trocar o nome de cada canal 2 vezes a cada 10 minutos. Desfazer conta como uma troca. Cargos não têm esse limite.
+- Os avisos de nome cortado no PC ou no celular são estimativas. Nomes curtos ficam melhores.
+- Canais de texto são sempre em minúsculas. Emojis próprios do servidor não funcionam em nomes.
+- Letras ᴍɪɴɪ e 𝗻𝗲𝗴𝗿𝗶𝘁𝗼 perdem acentos, somem da busca por nome e atrapalham quem usa leitor de tela.
+
+### Encurtador de tag: `/tag`
+
+Junta letras em um caractere só para o nome caber na tag. Exemplo: `/tag texto:xibiu` traz `ⅺbiu`, 4 de 4, 98% parecido. Qualquer membro pode usar, e só quem usou vê.
+
+Por padrão, mostra **todas** as combinações: primeiro as que cabem, da mais parecida à mais diferente. Na própria mensagem você muda:
+
+| Menu ou botão | O que faz |
+|---|---|
+| **Ignorar maiúsculas** | Desligado, `XI` só vira `Ⅺ` |
+| **Aceitar parecidos** | Usa símbolos que só lembram as letras, como `ю` = io |
+| **Pode repetir letra** | `ⅱ` no lugar de um `i` só |
+| **Pode tirar ou trocar letra** | Quando a palavra não cabe, ou só cabe com símbolos feios |
+| **Só as que cabem** | Esconde as maiores |
+| **Emojis** | O Discord recusa na tag |
+| **Símbolos quase ilegíveis** | Como `␆` = ACK |
+| **Tamanho** | De 2 a 12 caracteres |
+| **Pegar uma para copiar** | Manda a tag sozinha, fácil de copiar no celular |
+| **Bloquear símbolo** | Se o Discord recusar um, ele some das suas buscas |
+| **Baixar todas** | Lista em `tags.txt` |
+
+A porcentagem compara o desenho do símbolo com o das letras. É uma estimativa: a fonte muda entre aparelhos. O Discord não aceita emojis nem espaços na tag e não publica a lista de símbolos aceitos. A tag do servidor exige 3 impulsos.
+
+## 11. Backup e anti-nuke
 
 **Backup.** Guarda canais, cargos, permissões e quem tinha cada cargo. É feito todo dia e 10 minutos depois de mudanças. **Mensagens não entram.**
 
@@ -235,7 +331,7 @@ Depois de `|` vêm os detalhes: `ver:`, `escrever:`, `+18`, `lento:`, `tópico:`
 
 Limite: o bot não consegue conter o dono nem quem tem cargo acima do dele. Nesses casos, avisa.
 
-## 11. Copiar o servidor para outro
+## 12. Copiar o servidor para outro
 
 1. No servidor de origem, o dono usa `/replicar painel` e clica em **Exportar servidor**.
 2. No outro servidor, adicione este mesmo bot e deixe o cargo dele no topo.
@@ -253,7 +349,7 @@ Limite: o bot não consegue conter o dono nem quem tem cargo acima do dele. Ness
 - **Administrador** vem desligado. Só monte arquivos de quem você confia.
 - O bot só copia permissões que ele também tem. Para copiar todas, dê Administrador a ele só durante a montagem.
 
-## 12. Salvar tudo num arquivo
+## 13. Salvar tudo num arquivo
 
 Só o dono usa, e vem **desligado**.
 
@@ -266,7 +362,7 @@ Os canais privados da staff ficam de fora por padrão. São baixadas só imagens
 
 **Cuidado:** são mensagens de outras pessoas (LGPD). Avise os membros, não compartilhe o arquivo e use `/arquivo apagar-dados` quando alguém pedir.
 
-## 13. Deixar ligado 24 horas
+## 14. Deixar ligado 24 horas
 
 O bot só funciona enquanto o programa está aberto. Você pode deixar no seu PC ou usar uma hospedagem de bots.
 
@@ -277,7 +373,7 @@ O bot só funciona enquanto o programa está aberto. Você pode deixar no seu PC
 
 Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo consegue se verificar.
 
-## 14. Problemas comuns
+## 15. Problemas comuns
 
 | O que aparece | O que fazer |
 |---|---|
@@ -295,7 +391,7 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 - A pasta `dados` tem conversas, punições e backups. Faça cópias e não a envie a ninguém.
 - Teste mudanças grandes num servidor separado.
 
-## 15. Todos os comandos
+## 16. Todos os comandos
 
 "Staff" é quem tem permissão de moderar no Discord ou um dos Cargos da staff. Algumas ações também exigem a permissão específica, como Banir membros.
 
@@ -402,6 +498,27 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 |---|---|---|---|
 | `/estrutura` | Copiar permissões, clonar categoria, criar em lote, modelos e auditoria | — | administradores |
 
+### Modelos, arquivo e manutenção
+
+| Comando | O que faz | Opções | Quem usa |
+|---|---|---|---|
+| `/modelos` | Monta o servidor a partir de um modelo pronto | — | administradores |
+| `/canal arquivar` | Guarda canais numa categoria que só administradores veem | `canal` (opcional), `motivo` (opcional) | administradores |
+| `/canal desarquivar` | Devolve canais ao lugar e às permissões de antes | `canal` (opcional) | administradores |
+| `/canal arquivados` | Lista os canais arquivados | — | administradores |
+| `/servidor manutencao` | Esconde os canais e mostra só um aviso | `mensagem` (opcional), `conversa` (opcional), `duracao` (opcional) | administradores |
+| `/servidor arquivar` | Encerra o servidor: esconde tudo e deixa um aviso | `mensagem` (opcional), `conversa` (opcional) | administradores |
+| `/servidor reabrir` | Devolve os canais como estavam | — | administradores |
+| `/servidor status` | Mostra se o servidor está fechado | — | administradores |
+| `/copiar-cargos` | Dá a uma pessoa os mesmos cargos de outra | `de`, `para`, `deixar_igual` (opcional), `canais` (opcional) | administradores |
+
+### Aparência e tags
+
+| Comando | O que faz | Opções | Quem usa |
+|---|---|---|---|
+| `/decorar` | Põe ou tira emojis, símbolos e letras diferentes dos nomes de canais, categorias e cargos | — | administradores |
+| `/tag` | Mostra todas as formas de encurtar uma palavra com caracteres que juntam letras | `texto`, `limite` (opcional) | todos |
+
 ### Backup da estrutura
 
 | Comando | O que faz | Opções | Quem usa |
@@ -433,7 +550,7 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 | `/arquivo exportar` | Gera um ZIP com tudo | `inicio` (opcional), `fim` (opcional), `historico` (opcional), `imagens` (opcional) | só o dono |
 | `/arquivo apagar-dados` | Apaga o que foi guardado | `usuario` (opcional) | só o dono |
 
-## 16. Todas as opções do /config
+## 17. Todas as opções do /config
 
 O **anti-nuke** e o **arquivo** não aparecem aqui de propósito: só o dono mexe neles, em `/antinuke` e `/arquivo configurar`.
 
@@ -578,6 +695,14 @@ O **anti-nuke** e o **arquivo** não aparecem aqui de propósito: só o dono mex
 |---|---|---|
 | Nomes que sugerem canal +18 | +18, 18+, 🔞… | A auditoria avisa se o canal não tiver a marca de idade. |
 | Nomes que sugerem canal da staff | staff, admin, adm… | A auditoria avisa se todos puderem ver. |
+
+### Modelos, arquivo e manutenção
+
+| Opção | Padrão | Escolhas e dicas |
+|---|---|---|
+| Quem vê canais arquivados | vazio | Além dos administradores. Vale para os próximos canais arquivados. |
+| Mensagem de manutenção | Estamos arrumando a casa. Os canais voltam em breve. | — |
+| Mensagem de servidor arquivado | Este servidor não está mais ativo. Obrigado a todos que participaram! | — |
 
 ### Backup da estrutura
 

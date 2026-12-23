@@ -144,7 +144,7 @@ module.exports = {
   tarefas: [{ cada: 10 * MIN, async fn(ctx) {
     for (const guild of ctx.client.guilds.cache.values()) {
       const e = ctx.verif(guild.id);
-      if (!e?.ativo || ctx.ocupado(guild.id)) continue;
+      if (!e?.ativo || ctx.ocupado(guild.id) || ctx.fechado?.(guild.id) || e.pausaAte > ctx.agora()) continue;
       if (e.acao === 'expulsar' && ctx.agora() - inicio < L.HORA) continue; // quem entrou com o bot desligado não pôde se verificar
       if (!carregados.has(guild.id)) await carregar(guild);
       for (const m of L.vencidos(guild, e, ctx.agora())) {

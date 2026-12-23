@@ -5,6 +5,7 @@ const {
   ModalBuilder, TextInputBuilder, TextInputStyle, ChannelType: C, OverwriteType, PermissionFlagsBits: P,
 } = require('discord.js');
 const { MIN, cortar, lerDuracao, quando } = require('../nucleo/util');
+const { simples } = require('../nucleo/nomes');
 
 const LIMITE_OPS = 500;
 const VOZ = [C.GuildVoice, C.GuildStageVoice];
@@ -125,15 +126,17 @@ const lerCor = (t) => { const h = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(t); retur
 const PREFIXOS = [['🔊', C.GuildVoice], ['🔈', C.GuildVoice], ['📢', C.GuildAnnouncement], ['💬', C.GuildForum], ['🎭', C.GuildStageVoice], ['#', C.GuildText]];
 const nomeDeCanal = (tipo, n) => (VOZ.includes(tipo) || tipo === C.GuildCategory ? n : n.toLowerCase().replace(/\s+/g, '-'));
 const chaveNome = (s) => s.normalize('NFC').trim().toLowerCase();
+// Um canal que o bot enfeitou ("💬・geral") ainda é o "geral": sem isso, um modelo criaria outro.
+const mesmoNome = (atual, k, texto = false) => chaveNome(atual) === k || chaveNome(simples(atual, texto)) === k;
 
 /** Devolve { itens, erros:[{linha, texto, erro}], avisos }. Itens: cargo, categoria ou canal, na ordem de criação. */
 function interpretar(ctx, guild, texto) {
   const erros = []; const avisos = []; const itens = []; const eu = guild.members.me; const comunidade = guild.features?.includes('COMMUNITY');
   const linhas = texto.split('\n').map((t, n) => ({ n: n + 1, t: t.trim() })).filter((l) => l.t && !l.t.startsWith('//'));
   const falha = (l, erro) => { erros.push({ linha: l.n, texto: cortar(l.t, 60), erro }); };
-  const nomesNovos = new Set(linhas.filter((l) => l.t.startsWith('@')).map((l) => chaveNome(l.t.slice(1).split('|')[0].replace(/\s+#[0-9a-f]+$/i, ''))));
+  const nomesNovos = new Set(linhas.filter((l) => l.t.startsWith('@')).map((l) => chaveNome(l.t.slice(1).split('|')[0].trim().replace(/\s+#[0-9a-f]+$/i, ''))));
   const acharCargo = (nome) => {
-    const k = chaveNome(nome.replace(/^@/, '')); const l = [...guild.roles.cache.values()].filter((r) => r.id !== guild.id && chaveNome(r.name) === k);
+    const k = chaveNome(nome.replace(/^@/, '')); const l = [...guild.roles.cache.values()].filter((r) => r.id !== guild.id && mesmoNome(r.name, k));
     if (l.length > 1) throw new Error(`há ${l.length} cargos chamados "${nome}"; renomeie um deles`);
     if (l.length) return { id: l[0].id, nome: l[0].name };
     if (nomesNovos.has(k)) return { novo: k, nome };
@@ -173,7 +176,7 @@ function interpretar(ctx, guild, texto) {
         const o = opcoes(partes, true); const k = chaveNome(nome);
         if (['everyone', 'here'].includes(k)) throw new Error('esse nome é reservado');
         if (vistos.has(`@${k}`)) throw new Error('cargo repetido na lista'); vistos.add(`@${k}`);
-        if ([...guild.roles.cache.values()].some((r) => chaveNome(r.name) === k)) { avisos.push(`O cargo "${nome}" já existe e será reaproveitado.`); continue; }
+        if ([...guild.roles.cache.values()].some((r) => mesmoNome(r.name, k))) { avisos.push(`O cargo "${nome}" já existe e será reaproveitado.`); continue; }
         itens.push({ que: 'cargo', nome, cor, chave: k, ...o }); continue;
       }
       if (ini.startsWith('[')) {
@@ -182,7 +185,7 @@ function interpretar(ctx, guild, texto) {
         if (nome.length > 100) throw new Error('o nome passa de 100 letras');
         const o = opcoes(partes, false); if (o.nsfw || o.slow || o.topico || o.limite !== undefined) throw new Error('categoria só aceita "ver" e "escrever"');
         const k = `[${chaveNome(nome)}`; if (vistos.has(k)) throw new Error('categoria repetida na lista'); vistos.add(k);
-        const ja = existentes.find((c) => c.type === C.GuildCategory && chaveNome(c.name) === chaveNome(nome));
+        const ja = existentes.find((c) => c.type === C.GuildCategory && mesmoNome(c.name, chaveNome(nome)));
         cat = { que: 'categoria', nome, tipo: C.GuildCategory, id: ja?.id, ...o }; catRuim = false;
         if (ja) { cats.set(cat, existentes.filter((c) => c.parentId === ja.id).length); avisos.push(`A categoria "${nome}" já existe e será usada como está.`); if (o.ver || o.escrever) avisos.push(`O acesso escrito em "[${nome}]" vale só para os canais novos.`); } else itens.push(cat);
         continue;
@@ -195,7 +198,7 @@ function interpretar(ctx, guild, texto) {
       const o = opcoes(partes, false); if (o.limite !== undefined && !VOZ.includes(tipo)) throw new Error('"limite" é só para voz'); if (o.topico && VOZ.includes(tipo)) throw new Error('canal de voz não tem tópico');
       if (catRuim) throw new Error('a categoria deste canal tem erro');
       const k = `${cat?.nome ?? ''}/${tipo}/${chaveNome(nome)}`; if (vistos.has(k)) throw new Error('canal repetido nessa categoria'); vistos.add(k);
-      if (existentes.some((c) => c.type === tipo && chaveNome(c.name) === chaveNome(nome) && (c.parentId ?? null) === (cat ? cat.id ?? 0 : null))) { avisos.push(`"${nome}" já existe e não será mexido.`); continue; }
+      if (existentes.some((c) => c.type === tipo && mesmoNome(c.name, chaveNome(nome), !VOZ.includes(tipo)) && (c.parentId ?? null) === (cat ? cat.id ?? 0 : null))) { avisos.push(`"${nome}" já existe e não será mexido.`); continue; }
       if (cat) { cats.set(cat, quantos(cat) + 1); if (quantos(cat) > 50) throw new Error('a categoria passa de 50 canais'); }
       itens.push({ que: 'canal', nome, tipo, cat, ...o });
     } catch (e) { falha(l, e.message); }
@@ -229,6 +232,7 @@ function acesso(guild, x, cargosNovos, daCategoria = []) {
 async function criarLote(ctx, guild, itens, motivo, andamento = () => {}) {
   const criados = []; const erros = []; const avisos = new Set(); const cargos = new Map(); const falhou = new Set(); let n = 0;
   // Cargo que já apareceu com o mesmo nome (inclusive de uma tentativa anterior) é aproveitado.
+  for (const r of guild.roles.cache.values()) cargos.set(chaveNome(simples(r.name)), r.id);
   for (const r of guild.roles.cache.values()) cargos.set(chaveNome(r.name), r.id);
   try {
     for (const x of [...itens].sort((a, b) => (b.que === 'cargo') - (a.que === 'cargo'))) {
@@ -521,6 +525,7 @@ module.exports = {
     return mostrar();
   },
   preparar(ctx) {
+    ctx.lote = { interpretar: (guild, texto) => interpretar(ctx, guild, texto), criar: (guild, itens, motivo, andamento) => criarLote(ctx, guild, itens, motivo, andamento) };
     // Depois de restaurar um backup, modelos e a pilha de desfazer apontam para os IDs novos.
     ctx.bus.on('idsTrocados', ({ guild, mapa }) => {
       const trocar = (t) => t.replace(/\d{17,20}(?=")/g, (n) => mapa.get(n) ?? n);

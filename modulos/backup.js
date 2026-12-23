@@ -681,6 +681,7 @@ function podar(x, conhece) {
 }
 
 async function exportar(ctx, guild) {
+  if (ctx.fechado?.(guild.id)) throw new Error('O servidor está fechado, e a cópia sairia com os canais escondidos. Use /servidor reabrir antes.');
   const eu = guild.members.me; const copia = capturar(guild, { membros: false, verif: ctx.verif(guild.id), agora: ctx.agora() });
   const cargoDoBot = new Map(copia.cargos.filter((r) => r.bot).map((r) => [r.bot, r.id])); const v = ctx.verif(guild.id); let pessoas = 0;
   for (const c of copia.canais) {
@@ -1034,7 +1035,7 @@ async function varrer(ctx) {
   for (const guild of ctx.client.guilds.cache.values()) {
     const g = ctx.cfg(guild.id, 'backup');
     // Durante um ataque nada é salvo, para o estado destruído não entrar no rodízio.
-    if (!g.automatico || guild.available === false || ctx.ocupado(guild.id) || ctx.antinuke?.emSurto(guild.id)) continue;
+    if (!g.automatico || guild.available === false || ctx.ocupado(guild.id) || ctx.antinuke?.emSurto(guild.id) || ctx.fechado?.(guild.id)) continue; // fechado: os canais estão escondidos de propósito
     const t = ctx.agora(); const s = sujos.get(guild.id);
     try {
       if (g.aposMudanca && s && (t - s.ultimo >= 10 * MIN || t - s.primeiro >= HORA)) { sujos.delete(guild.id); await salvarCopia(ctx, guild, { origem: 'mudanca' }); }

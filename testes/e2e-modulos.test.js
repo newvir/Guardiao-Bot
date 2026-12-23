@@ -49,7 +49,7 @@ describe('varredura', () => {
     await cmd(admin, 'status', {}, { recusa: /não está configurada/ });
     await d.clicar(admin, await cmd(admin, 'configurar', { acesso_limitado: true }), 'Aplicar'); await cmd(admin, 'status'); await cmd(admin, 'canal-livre', { canal: canais[4], liberar: true }); await cmd(admin, 'reverificar', { membro: ana }); await d.clicar(admin, await cmd(admin, 'remover-verificacao'), 'Remover');
 
-    const todos = [...m.bot.mods.mapa.values()].filter((x) => !['estrutura', 'backup', 'antinuke'].includes(x.nome)).flatMap((x) => x.comandos.flatMap((c) => { const j = c.dados.toJSON(); const s = j.options?.filter((o) => o.type === 1) ?? []; return s.length ? s.map((o) => `${j.name} ${o.name}`) : [j.name]; }));
+    const todos = [...m.bot.mods.mapa.values()].filter((x) => !['estrutura', 'backup', 'antinuke', 'servidor', 'visual'].includes(x.nome)).flatMap((x) => x.comandos.flatMap((c) => { const j = c.dados.toJSON(); const s = j.options?.filter((o) => o.type === 1) ?? []; return s.length ? s.map((o) => `${j.name} ${o.name}`) : [j.name]; }));
     assert.deepEqual(todos.filter((x) => !feitos.has(x)), [], 'comandos não testados');
     limpo(m);
 
