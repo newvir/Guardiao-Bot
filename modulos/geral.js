@@ -46,16 +46,24 @@ function tela(ctx, guildId, nome, chave, aviso) {
   return { content: '', embeds: [ctx.embed(`Configuração · ${mod.titulo}`, `${aviso ? `${aviso}\n\n` : ''}${mod.descricao}\n\n${corpo}${campo?.dica ? `\n\n*${campo.dica}*` : ''}`)], components: linhas };
 }
 
-function telaAjuda(ctx, nome) {
-  const mods = [...ctx.modulos.values()].filter((m) => m.comandos?.length);
-  const m = mods.find((x) => x.nome === nome) ?? mods[0];
-  const texto = m.comandos.map((c) => {
-    const d = c.dados.toJSON();
-    if (d.type && d.type !== 1) return `Botão direito > Apps > **${d.name}**`;
-    const subs = d.options?.filter((o) => o.type <= 2).map((o) => `\`${o.name}\` ${o.description}`) ?? [];
-    return `**/${d.name}** ${d.description}${subs.length ? `\n${subs.map((x) => `  • ${x}`).join('\n')}` : ''}`;
+// Mostra só o que está ligado neste servidor e que a pessoa pode usar. Os nomes são clicáveis.
+function telaAjuda(ctx, i, id) {
+  const cats = ctx.categorias.map((c) => ({ ...c, lista: c.comandos.filter((x) => ctx.podeUsar(i, x.permissao)) })).filter((c) => c.lista.length && ctx.categoriaLigada(i.guildId, c.id));
+  const c = cats.find((x) => x.id === id) ?? cats.find((x) => x.id !== 'geral') ?? cats[0]; if (!c) return { content: 'Nenhum comando está ligado para você neste servidor.', embeds: [], components: [] };
+  const texto = c.lista.map((x) => {
+    const d = x.dados.toJSON(); if (d.type && d.type !== 1) return `Botão direito > Apps > **${d.name}**`;
+    const link = (s) => { const n = ctx.idComando(i.guildId, d.name); const t = `${d.name}${s ? ` ${s}` : ''}`; return n ? `</${t}:${n}>` : `**/${t}**`; };
+    const subs = d.options?.filter((o) => o.type <= 2) ?? []; return subs.length ? subs.map((o) => `${link(o.name)} ${o.description}`).join('\n') : `${link()} ${d.description}`;
   }).join('\n');
-  return { embeds: [ctx.embed(`Ajuda · ${m.titulo}`, `${m.descricao}\n\n${texto}`)], components: [linha(new StringSelectMenuBuilder().setCustomId('cfg:ajuda').addOptions(mods.slice(0, 25).map((x) => ({ value: x.nome, label: x.titulo, description: cortar(x.descricao, 100), default: x === m }))))] };
+  const fim = i.memberPermissions.has(P.Administrator) ? '\n\n-# Comandos demais? Escolha o que aparece em `/modulos`.' : '';
+  return { content: '', embeds: [ctx.embed(`Ajuda · ${c.nome}`, `${c.descricao}\nToque em um comando para usar.\n\n${texto}${fim}`)], components: [linha(new StringSelectMenuBuilder().setCustomId('cfg:ajuda').addOptions(cats.map((x) => ({ value: x.id, label: x.nome, description: cortar(x.descricao, 100), default: x.id === c.id }))))] };
+}
+
+function telaModulos(ctx, gid, aviso) {
+  const cats = ctx.categorias.filter((c) => c.id !== 'geral'); const on = (c) => ctx.categoriaLigada(gid, c.id); const l = (c) => `${on(c) ? '✅' : '❌'} **${c.nome}** · ${c.descricao}`;
+  const n = ctx.categorias.filter((c) => on(c)).reduce((s, c) => s + c.comandos.length, 0);
+  return { content: '', embeds: [ctx.embed('O que aparece neste servidor', `${aviso ? `${aviso}\n\n` : ''}**Liga e desliga de verdade**\n${cats.filter((c) => c.liga).map(l).join('\n')}\n\n**Só mostra ou esconde os comandos**\n${cats.filter((c) => !c.liga).map(l).join('\n')}\n\nEsconder a proteção **não** a desliga: ela continua trabalhando. Para mudar o que ela faz, use \`/config\`.\n\n-# ${n} comandos à mostra. Membros comuns veem só os deles.`)],
+    components: [linha(new StringSelectMenuBuilder().setCustomId('cfg:cats').setPlaceholder('Marque o que quer usar').setMinValues(0).setMaxValues(cats.length).addOptions(cats.map((c) => ({ value: c.id, label: c.nome, description: cortar(c.descricao, 100), default: on(c) })))), linha(botao('cfg:preset:dia', 'Só o dia a dia'), botao('cfg:preset:tudo', 'Mostrar todos os comandos'))] };
 }
 
 // Mantém os canais privados visíveis só para os cargos da staff atuais.
@@ -84,13 +92,13 @@ const barrado = (i, ctx) => (ctx.cfg(i.guildId, 'geral').soDono && i.user.id !==
 module.exports = {
   nome: 'geral', titulo: 'Geral', prefixo: 'cfg',
   descricao: 'Canais e cargos usados por todas as partes do bot.',
-  padrao: { canalLogs: null, canalAlertas: null, cargoAlerta: null, cargosStaff: [], cargoQuarentena: null, canalQuarentena: null, categoriaStaff: null, soDono: false },
+  padrao: { canalLogs: null, canalAlertas: null, cargoAlerta: null, cargosStaff: [], cargoQuarentena: null, canalQuarentena: null, categoriaStaff: null, soDono: false, escondidas: [] },
   campos: [
     { chave: 'canalLogs', nome: 'Canal de registros', tipo: 'canal' },
     { chave: 'canalAlertas', nome: 'Canal de alertas', tipo: 'canal', dica: 'Onde a staff decide casos suspeitos. Vazio usa o de registros.' },
     { chave: 'cargoAlerta', nome: 'Cargo marcado nos alertas', tipo: 'cargo' },
     { chave: 'cargosStaff', nome: 'Cargos da staff', tipo: 'cargos', dica: 'Nunca são punidos automaticamente e podem usar os botões de moderação.' },
-    { chave: 'soDono', nome: 'Só o dono muda configurações', tipo: 'bool', dica: 'Vale para /config e /instalar. Só o dono liga e desliga.' },
+    { chave: 'soDono', nome: 'Só o dono muda configurações', tipo: 'bool', dica: 'Vale para /config, /modulos e /instalar. Só o dono liga e desliga.' },
   ],
   comandos: [
     { dados: new SlashCommandBuilder().setName('config').setDescription('Painel com todas as opções do bot'), permissao: 'admin', executar: (i, ctx) => i.editReply(barrado(i, ctx) ?? tela(ctx, i.guildId)) },
@@ -103,16 +111,25 @@ module.exports = {
       }),
     },
     {
-      dados: new SlashCommandBuilder().setName('ajuda').setDescription('Lista os comandos do bot'), permissao: 'staff',
-      executar: (i, ctx) => i.editReply(telaAjuda(ctx)),
+      dados: new SlashCommandBuilder().setName('ajuda').setDescription('Mostra os comandos por assunto, prontos para tocar'), permissao: 'todos',
+      executar: (i, ctx) => i.editReply(telaAjuda(ctx, i)),
     },
+    { dados: new SlashCommandBuilder().setName('modulos').setDescription('Liga, desliga e esconde partes do bot'), permissao: 'admin', executar: (i, ctx) => i.editReply(barrado(i, ctx) ?? telaModulos(ctx, i.guildId)) },
   ],
   async componente(i, ctx) {
-    if (i.customId === 'cfg:ajuda') return i.update(telaAjuda(ctx, i.values[0]));
+    if (i.customId === 'cfg:ajuda') return i.update(telaAjuda(ctx, i, i.values[0]));
     if (!i.memberPermissions.has(P.Administrator)) return i.reply({ content: 'Só administradores.', flags: 64 });
     const nao = barrado(i, ctx); if (nao) return i.reply({ content: nao, flags: 64 });
     const [, acao, nomeMod, chave] = i.customId.split(':');
     if (acao === 'cancelar') return i.update({ content: 'Cancelado.', embeds: [], components: [] });
+    if (acao === 'cats' || acao === 'preset') {
+      const cats = ctx.categorias.filter((c) => c.id !== 'geral'); const antes = new Map(cats.map((c) => [c.id, ctx.categoriaLigada(i.guildId, c.id)]));
+      const quer = (c) => (acao === 'cats' ? i.values.includes(c.id) : c.liga ? antes.get(c.id) : nomeMod === 'tudo' || c.diario); // os botões prontos só mexem no que aparece
+      await i.deferUpdate(); for (const c of cats) if (quer(c) !== antes.get(c.id)) ctx.ligarCategoria(i.guildId, c.id, quer(c));
+      const erro = await ctx.sincronizarComandos(i.guild); const dicas = cats.filter((c) => c.dica && !antes.get(c.id) && quer(c)).map((c) => `➡️ ${c.dica}`); const parou = cats.filter((c) => c.liga && antes.get(c.id) && !quer(c)).map((c) => c.nome);
+      const mudou = cats.filter((c) => quer(c) !== antes.get(c.id)); if (mudou.length) await ctx.log(i.guild, 'Partes do bot alteradas', `${mudou.map((c) => `${quer(c) ? '✅' : '❌'} ${c.nome}`).join('\n')}\n**Por:** <@${i.user.id}>`);
+      return i.editReply(telaModulos(ctx, i.guildId, [erro ? `⚠️ Salvei, mas o Discord não atualizou a lista: ${erro}` : '✅ Salvo. Se a lista não mudar, aperte **Ctrl+R**.', ...(parou.length ? [`Parou de funcionar: ${parou.join(', ')}. O que já estava guardado continua guardado.`] : []), ...dicas].join('\n')));
+    }
     if (acao === 'instalar') {
       await i.update({ content: 'Instalando…', embeds: [], components: [] });
       return ctx.comTrava(i.guildId, 'instalação', async () => {

@@ -4,8 +4,9 @@ const { Client, Events, GatewayIntentBits: I, Partials, PermissionFlagsBits: P, 
 const { abrirBanco } = require('./nucleo/banco');
 const { criarContexto } = require('./nucleo/contexto');
 const { MIN, explicar } = require('./nucleo/util');
+const { criarCategorias } = require('./nucleo/categorias');
 
-const INTENTS = [I.Guilds, I.GuildMembers, I.GuildModeration, I.GuildVoiceStates, I.GuildMessages, I.MessageContent, I.DirectMessages, I.GuildInvites, I.GuildWebhooks, I.AutoModerationExecution];
+const INTENTS = [I.Guilds, I.GuildMembers, I.GuildModeration, I.GuildVoiceStates, I.GuildMessages, I.MessageContent, I.DirectMessages, I.GuildInvites, I.GuildWebhooks, I.AutoModerationExecution, I.GuildMessageReactions];
 
 function carregarModulos(pasta = path.join(__dirname, 'modulos')) {
   const lista = fs.readdirSync(pasta).filter((f) => f.endsWith('.js')).sort((a, b) => (b === 'geral.js') - (a === 'geral.js') || a.localeCompare(b)).map((f) => require(path.join(pasta, f)));
@@ -25,12 +26,13 @@ function carregarModulos(pasta = path.join(__dirname, 'modulos')) {
   return { mapa, prefixos, comandos, aliases };
 }
 
-function criarBot({ pasta = path.join(__dirname, 'dados'), opcoesCliente = {}, agora = Date.now, tarefas = true } = {}) {
+function criarBot({ pasta = path.join(__dirname, 'dados'), opcoesCliente = {}, agora = Date.now, tarefas = true, presencas = process.env.PRESENCAS === '1' } = {}) {
   fs.mkdirSync(pasta, { recursive: true });
   const mods = carregarModulos();
-  const client = new Client({ intents: INTENTS, partials: [Partials.Channel, Partials.Message, Partials.GuildMember, Partials.User], allowedMentions: { parse: [] }, ...opcoesCliente });
+  const client = new Client({ intents: presencas ? [...INTENTS, I.GuildPresences] : INTENTS, partials: [Partials.Reaction, Partials.Channel, Partials.Message, Partials.GuildMember, Partials.User], allowedMentions: { parse: [] }, ...opcoesCliente });
   const db = abrirBanco(path.join(pasta, 'bot.db'));
   const ctx = criarContexto({ client, db, pasta, modulos: mods.mapa, agora });
+  criarCategorias(ctx, mods.comandos);
   const timers = [];
   const seguro = (nome, fn) => async (...a) => { try { return await fn(...a); } catch (e) { console.error(`[${nome}]`, e); return undefined; } };
   for (const m of mods.mapa.values()) { if (m.esquema) db.exec(m.esquema); m.preparar?.(ctx); }
@@ -45,6 +47,7 @@ function criarBot({ pasta = path.join(__dirname, 'dados'), opcoesCliente = {}, a
     if (nivel === 'admin') return i.memberPermissions.has(P.Administrator);
     return ctx.ehStaff(i.member);
   };
+  ctx.podeUsar = permitido;
   client.on(Events.InteractionCreate, async (i) => {
     try {
       if (i.isAutocomplete()) { const c = mods.comandos.get(i.commandName); return await c?.autocompletar?.(i, ctx); }
@@ -53,6 +56,8 @@ function criarBot({ pasta = path.join(__dirname, 'dados'), opcoesCliente = {}, a
         const c = mods.comandos.get(i.commandName);
         if (!c) return;
         if (!permitido(i, c.permissao)) return await i.reply({ content: { dono: 'Só o dono do servidor pode usar isso.', admin: 'Só administradores.', staff: 'Só a equipe pode usar isso.' }[c.permissao], flags: 64 });
+        // O Discord pode demorar a esconder um comando desligado há pouco.
+        if (!ctx.comandoLigado(i.guildId, i.commandName)) return await i.reply({ content: 'Esta parte do bot está desligada aqui. Um administrador liga em `/modulos`.', flags: 64 });
         if (!c.semDefer) await i.deferReply(c.publico ? {} : { flags: 64 });
         return await c.executar(i, ctx);
       }
@@ -73,7 +78,7 @@ function criarBot({ pasta = path.join(__dirname, 'dados'), opcoesCliente = {}, a
   });
   client.once(Events.ClientReady, async () => {
     console.log(`Conectado como ${client.user.tag}`);
-    await client.application.commands.set([...mods.comandos.values()].map((c) => c.dados.toJSON())).catch((e) => console.error('Comandos não registrados:', e.message));
+    await ctx.registrarComandos();
     for (const m of mods.mapa.values()) if (m.aoLigar) await seguro(`${m.nome}.aoLigar`, m.aoLigar)(ctx);
     if (tarefas) for (const t of [{ cada: MIN, fn: () => ctx.varrerTemporarias() }, ...[...mods.mapa.values()].flatMap((m) => m.tarefas ?? [])]) {
       let rodando = false;
@@ -91,7 +96,7 @@ if (require.main === module) {
   const bot = criarBot();
   for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => bot.parar().finally(() => process.exit(0)));
   bot.client.login(process.env.DISCORD_TOKEN).catch((e) => {
-    console.error(/disallowed intents/i.test(e.message) ? 'Ative "Server Members Intent" e "Message Content Intent" na aba Bot do portal do Discord.' : `Não consegui conectar: ${e.message}`);
+    console.error(/disallowed intents/i.test(e.message) ? `Ative "Server Members Intent" e "Message Content Intent"${process.env.PRESENCAS === '1' ? ' e "Presence Intent" (ou apague PRESENCAS=1 do .env)' : ''} na aba Bot do portal do Discord.` : `Não consegui conectar: ${e.message}`);
     process.exit(1);
   });
 }

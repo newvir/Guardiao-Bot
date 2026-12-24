@@ -31,6 +31,7 @@ function criarContexto({ client, db, pasta, modulos, agora = Date.now }) {
     const novo = { ...(l ? JSON.parse(l.valor) : {}), ...mudancas };
     db.run('INSERT INTO config VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET valor = excluded.valor', guildId, modulo, JSON.stringify(novo));
     cacheCfg.delete(`${guildId}:${modulo}`);
+    bus.emit('cfgSalva', { guildId, modulo });
     return ctx.cfg(guildId, modulo);
   };
 

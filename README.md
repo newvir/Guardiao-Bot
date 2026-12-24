@@ -1,6 +1,6 @@
 # Guia completo do bot
 
-Este guia explica como instalar, configurar e usar tudo. Há também um vídeo com as mesmas partes, na mesma ordem.
+Este guia explica como instalar, configurar e usar tudo. Há também dois vídeos, que mostram boa parte em uso: [vídeo 1](https://www.youtube.com/watch?v=4LoO0l5A_I4) e [vídeo 2](https://www.youtube.com/watch?v=fYt3j_gZ-nw). O site com tutoriais e a lista de comandos fica em https://newvir.github.io/Guardiao-Bot/.
 
 ## Índice
 
@@ -13,14 +13,15 @@ Este guia explica como instalar, configurar e usar tudo. Há também um vídeo c
 7. [Denúncias, limpeza e registros](#7-denúncias-limpeza-e-registros)
 8. [Atendimento por mensagem privada](#8-atendimento-por-mensagem-privada)
 9. [Permissões, canais e cargos em lote](#9-permissões-canais-e-cargos-em-lote)
-10. [Modelos, manutenção, aparência e tags](#10-modelos-manutenção-aparência-e-tags)
-11. [Backup e anti-nuke](#11-backup-e-anti-nuke)
-12. [Copiar o servidor para outro](#12-copiar-o-servidor-para-outro)
-13. [Salvar tudo num arquivo](#13-salvar-tudo-num-arquivo)
-14. [Deixar ligado 24 horas](#14-deixar-ligado-24-horas)
-15. [Problemas comuns](#15-problemas-comuns)
-16. [Todos os comandos](#16-todos-os-comandos)
-17. [Todas as opções do /config](#17-todas-as-opções-do-config)
+10. [Modelos, manutenção, aparência, boas-vindas e aniversários](#10-modelos-manutenção-aparência-boas-vindas-e-aniversários)
+11. [Estatísticas, rankings e cargos por atividade](#11-estatísticas-rankings-e-cargos-por-atividade)
+12. [Backup e anti-nuke](#12-backup-e-anti-nuke)
+13. [Copiar o servidor para outro](#13-copiar-o-servidor-para-outro)
+14. [Salvar tudo num arquivo](#14-salvar-tudo-num-arquivo)
+15. [Deixar ligado 24 horas](#15-deixar-ligado-24-horas)
+16. [Problemas comuns](#16-problemas-comuns)
+17. [Todos os comandos](#17-todos-os-comandos)
+18. [Todas as opções do /config](#18-todas-as-opções-do-config)
 
 ## 1. Instalar ou atualizar
 
@@ -68,6 +69,14 @@ Sua verificação +18 continua valendo. Não precisa rodar `/configurar` de novo
 Várias regras têm três modos: **Desligado**, **Só avisar a equipe** e **Agir**. Comece em "Só avisar", veja os alertas por alguns dias e só então mude para "Agir".
 
 **Quem vê os comandos da staff:** quem tem a permissão **Aplicar castigo** no Discord. Para liberar um cargo sem ela, use Configurações do servidor > Integrações.
+
+**Comandos demais?** O `/modulos` escolhe o que aparece em cada servidor. O que você desmarca some da lista do `/`.
+
+- **Estatísticas**, **Cargos por atividade**, **Boas-vindas** e **Aniversários** ligam e desligam de verdade. Os três últimos vêm desligados.
+- Nas outras partes, só os comandos somem. Esconder a proteção **não** a desliga.
+- **Só o dia a dia** deixa moderação, proteção e atendimento. **Mostrar todos os comandos** traz o resto de volta.
+
+`/ajuda` mostra tudo por assunto, e basta tocar em um comando para usar. Membros comuns só veem os comandos deles.
 
 **Vários servidores:** o mesmo bot funciona em quantos servidores você quiser, com um só programa ligado. Cada um tem sua própria configuração, punições, registros e backups. Use o link de convite em cada servidor e rode `/instalar` lá.
 
@@ -226,7 +235,7 @@ A mensagem de banimento passa a levar esse convite.
 
 Depois de `|` vêm os detalhes: `ver:`, `escrever:`, `+18`, `lento:`, `tópico:`, `limite:`, `cor:`, `separado`, `mencionável`.
 
-## 10. Modelos, manutenção, aparência e tags
+## 10. Modelos, manutenção, aparência, boas-vindas e aniversários
 
 ### Começar por um modelo: `/modelos`
 
@@ -319,7 +328,87 @@ Por padrão, mostra **todas** as combinações: primeiro as que cabem, da mais p
 
 A porcentagem compara o desenho do símbolo com o das letras. É uma estimativa: a fonte muda entre aparelhos. O Discord não aceita emojis nem espaços na tag e não publica a lista de símbolos aceitos. A tag do servidor exige 3 impulsos.
 
-## 11. Backup e anti-nuke
+### Boas-vindas e despedida: `/boas-vindas`
+
+Ligue em `/modulos` > **Boas-vindas** e abra `/boas-vindas`. No painel você escolhe os canais, escreve os textos e vê como fica antes de valer.
+
+- **Imagem:** um cartão com a foto e o nome de quem entrou. Para usar o seu fundo, envie em `/boas-vindas fundo`. O ideal é 1000 x 340.
+- **Nos textos:** `{pessoa}` marca quem entrou, `{nome}`, `{servidor}` e `{membros}`.
+- **Mensagem privada:** opcional, só para quem entra.
+- **Com a verificação +18 ligada:** use **Avisar só após verificar**.
+
+O bot não dá boas-vindas a quem caiu na quarentena, não se despede de quem foi punido e fica quieto durante uma invasão.
+
+### Aniversários: `/aniversario`
+
+Ligue em `/modulos` > **Aniversários** e escolha o canal em `/config` > **Aniversários**.
+
+- Cada pessoa usa `/aniversario cadastrar`. O ano não é pedido, e a idade não aparece.
+- `/aniversario painel` publica um botão para todos se cadastrarem.
+- No dia, às 9h por padrão, o bot dá os parabéns com um cartão. Se quiser, dá também um cargo até o dia acabar.
+- Cada pessoa corrige a data no primeiro dia. Depois, só um administrador muda, para ninguém fazer aniversário toda semana.
+
+## 11. Estatísticas, rankings e cargos por atividade
+
+O bot conta mensagens e tempo em call assim que liga, sem configurar nada. Ele guarda só números. O texto das mensagens não entra aqui.
+
+### Ver os números
+
+| Comando | O que mostra |
+|---|---|
+| `/ranking` | Quem mais escreve e fica em call, canais de texto e de voz, emojis, convites e jogos |
+| `/stats membro` | Posição, mensagens, tempo em call, como ficou na call, canais preferidos e gráfico |
+| `/stats canal` | Movimento de um canal e quem mais usa |
+| `/stats servidor` | Movimento geral, horários, dias da semana, dias mais e menos ativos, entradas e saídas, emojis |
+
+Em todos dá para trocar o período: hoje, ontem, esta semana, este mês, este ano, últimos 7, 30 ou 365 dias e **todos os tempos**. A semana começa na segunda, e o dia segue o fuso escolhido no `/config` (Brasília, por padrão).
+
+O tempo em call separa microfone fechado, som desligado, sozinho na sala e canal AFK. No `/config` > **Estatísticas**, você decide o que vale no ranking. Vale também para o tempo já registrado.
+
+### Contar o que veio antes
+
+`/estatisticas importar` lê as mensagens antigas e soma no ranking. Em servidor grande, leva horas, e continua de onde parou se o bot reiniciar. **Tempo em call antigo não dá para recuperar**, porque o Discord não guarda isso. Tempo com o bot desligado também não é contado.
+
+### Cargos por horas: `/cargo-atividade niveis`
+
+Esta parte vem desligada. Ligue em `/modulos` > **Cargos por atividade**. Ao desligar, o bot para de dar e tirar cargos, e as regras ficam guardadas.
+
+Escreva o número e o cargo, separados por vírgula:
+
+```
+/cargo-atividade niveis niveis:10h Novato, 50h Viciado, 200h Lenda da Call
+```
+
+- Cargo que não existe é criado, sem nenhuma permissão. Para usar um que já existe, escreva o nome igual ou mencione.
+- `contar` troca horas em call por **mensagens** ou **dias no servidor**.
+- `dias` conta só os últimos dias. Assim, quem para de participar cai de nível.
+- `acumular` deixa a pessoa com os cargos anteriores também. Sem ele, fica só o maior.
+
+`/cargo-atividade criar` faz regras avulsas: mensagens **e/ou** horas, só os primeiros do ranking (`top`), cargo `permanente` ou, com `inativos`, um cargo para quem **não** participou. O bot confere a cada 15 minutos e só tira o cargo de quem recebeu dele.
+
+### Ranking automático
+
+No `/config` > **Estatísticas**, escolha o **Canal do ranking automático**. Ele publica o ranking da semana toda segunda, o do mês no dia 1º e o do ano em 1º de janeiro. O diário vem desligado.
+
+`/estatisticas painel` publica uma mensagem que se atualiza sozinha a cada 10 minutos.
+
+### Contadores no nome do canal: `/contador`
+
+`/contador criar texto:Membros: {membros}` cria um canal de voz trancado que mostra o número. Dá para juntar vários no mesmo nome, e `/contador lista` mostra tudo que existe: membros, pessoas em call, mensagens de hoje, top da semana, meta, data e outros. Atualiza a cada 10 minutos, o limite do Discord.
+
+### Quem está parado
+
+`/estatisticas inativos dias:30` lista quem não escreveu nem entrou em call. Nos primeiros dias depois de instalar, a lista sai grande demais, porque o bot ainda não viu ninguém.
+
+### Privacidade e limpeza
+
+Qualquer pessoa pode usar `/privacidade` para sair. Os números dela são apagados. O dono apaga tudo com `/estatisticas zerar`, e `/estatisticas exportar` baixa uma planilha.
+
+### Jogos e pessoas online (opcional)
+
+Precisa de mais uma permissão. No portal do Discord, aba **Bot**, ligue **Presence Intent**. No arquivo `.env`, escreva `PRESENCAS=1` e reinicie. **Ligue no portal primeiro**, senão o bot não conecta.
+
+## 12. Backup e anti-nuke
 
 **Backup.** Guarda canais, cargos, permissões e quem tinha cada cargo. É feito todo dia e 10 minutos depois de mudanças. **Mensagens não entram.**
 
@@ -331,7 +420,7 @@ A porcentagem compara o desenho do símbolo com o das letras. É uma estimativa:
 
 Limite: o bot não consegue conter o dono nem quem tem cargo acima do dele. Nesses casos, avisa.
 
-## 12. Copiar o servidor para outro
+## 13. Copiar o servidor para outro
 
 1. No servidor de origem, o dono usa `/replicar painel` e clica em **Exportar servidor**.
 2. No outro servidor, adicione este mesmo bot e deixe o cargo dele no topo.
@@ -349,7 +438,7 @@ Limite: o bot não consegue conter o dono nem quem tem cargo acima do dele. Ness
 - **Administrador** vem desligado. Só monte arquivos de quem você confia.
 - O bot só copia permissões que ele também tem. Para copiar todas, dê Administrador a ele só durante a montagem.
 
-## 13. Salvar tudo num arquivo
+## 14. Salvar tudo num arquivo
 
 Só o dono usa, e vem **desligado**.
 
@@ -362,7 +451,7 @@ Os canais privados da staff ficam de fora por padrão. São baixadas só imagens
 
 **Cuidado:** são mensagens de outras pessoas (LGPD). Avise os membros, não compartilhe o arquivo e use `/arquivo apagar-dados` quando alguém pedir.
 
-## 14. Deixar ligado 24 horas
+## 15. Deixar ligado 24 horas
 
 O bot só funciona enquanto o programa está aberto. Você pode deixar no seu PC ou usar uma hospedagem de bots.
 
@@ -373,12 +462,13 @@ O bot só funciona enquanto o programa está aberto. Você pode deixar no seu PC
 
 Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo consegue se verificar.
 
-## 15. Problemas comuns
+## 16. Problemas comuns
 
 | O que aparece | O que fazer |
 |---|---|
 | `Cannot find module 'discord.js'` | Rode `npm.cmd install` na pasta do bot |
 | `Ative "Server Members Intent" e "Message Content Intent"` | Ligue os dois na aba Bot do portal |
+| `… e "Presence Intent"` | Ligue também o Presence Intent, ou troque para `PRESENCAS=0` no `.env` |
 | `Preencha DISCORD_TOKEN` | Falta o arquivo `.env` com o token |
 | Os comandos não aparecem | Aperte Ctrl+R, confira se o bot está online e abra de novo o link de convite |
 | "O cargo dessa pessoa está acima do meu" | Suba o cargo do bot |
@@ -391,7 +481,7 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 - A pasta `dados` tem conversas, punições e backups. Faça cópias e não a envie a ninguém.
 - Teste mudanças grandes num servidor separado.
 
-## 16. Todos os comandos
+## 17. Todos os comandos
 
 "Staff" é quem tem permissão de moderar no Discord ou um dos Cargos da staff. Algumas ações também exigem a permissão específica, como Banir membros.
 
@@ -401,7 +491,8 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 |---|---|---|---|
 | `/config` | Painel com todas as opções do bot | — | administradores |
 | `/instalar` | Cria os canais da staff e liga as proteções recomendadas | — | administradores |
-| `/ajuda` | Lista os comandos do bot | — | staff |
+| `/ajuda` | Mostra os comandos por assunto, prontos para tocar | — | todos |
+| `/modulos` | Liga, desliga e esconde partes do bot | — | administradores |
 
 ### Verificação +18
 
@@ -519,6 +610,43 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 | `/decorar` | Põe ou tira emojis, símbolos e letras diferentes dos nomes de canais, categorias e cargos | — | administradores |
 | `/tag` | Mostra todas as formas de encurtar uma palavra com caracteres que juntam letras | `texto`, `limite` (opcional) | todos |
 
+### Estatísticas
+
+| Comando | O que faz | Opções | Quem usa |
+|---|---|---|---|
+| `/ranking` | Quem mais escreve e fica em call, e os canais mais usados | `tipo` (opcional), `periodo` (opcional) | todos |
+| `/stats membro` | Mensagens, tempo em call e posição de alguém | `pessoa` (opcional), `periodo` (opcional) | todos |
+| `/stats canal` | Movimento de um canal e quem mais usa | `canal` (opcional), `periodo` (opcional) | todos |
+| `/stats servidor` | Movimento do servidor, horários e membros | `ver` (opcional), `periodo` (opcional) | todos |
+| `/privacidade` | Escolhe se você entra nas estatísticas deste servidor | — | todos |
+| `/contador criar` | Cria um canal contador | `texto`, `cargo` (opcional), `meta` (opcional) | administradores |
+| `/contador lista` | Mostra os contadores e tudo que dá para escrever neles | — | administradores |
+| `/contador remover` | Apaga um contador e o canal dele | `canal` | administradores |
+| `/cargo-atividade criar` | Cria uma regra | `cargo`, `mensagens` (opcional), `horas` (opcional), `dias` (opcional), `juntar` (opcional), `top` (opcional), `top-de` (opcional), `inativos` (opcional), `permanente` (opcional) | administradores |
+| `/cargo-atividade niveis` | Vários cargos em sequência, como 10h Novato, 50h Viciado | `niveis`, `contar` (opcional), `dias` (opcional), `acumular` (opcional) | administradores |
+| `/cargo-atividade lista` | Mostra as regras | — | administradores |
+| `/cargo-atividade remover` | Apaga uma regra | `numero`, `tirar-cargo` (opcional) | administradores |
+| `/estatisticas importar` | Conta as mensagens antigas do servidor, ou mostra o andamento | — | administradores |
+| `/estatisticas painel` | Publica um ranking que se atualiza sozinho | `periodo` (opcional), `canal` (opcional) | administradores |
+| `/estatisticas inativos` | Mostra quem não escreveu nem entrou em call | `dias` (opcional) | administradores |
+| `/estatisticas exportar` | Baixa os números em planilha | `periodo` (opcional) | administradores |
+| `/estatisticas zerar` | Dono: apaga a contagem de alguém ou do servidor | `pessoa` (opcional) | só o dono |
+
+### Boas-vindas
+
+| Comando | O que faz | Opções | Quem usa |
+|---|---|---|---|
+| `/boas-vindas` | Painel das mensagens de entrada e saída | `fundo` (opcional) | administradores |
+
+### Aniversários
+
+| Comando | O que faz | Opções | Quem usa |
+|---|---|---|---|
+| `/aniversario cadastrar` | Cadastra o seu dia. O ano não é pedido | `dia`, `mes`, `pessoa` (opcional) | todos |
+| `/aniversario lista` | Mostra os próximos aniversários | — | todos |
+| `/aniversario remover` | Apaga a sua data | `pessoa` (opcional) | todos |
+| `/aniversario painel` | Administradores: publica aqui um botão para todos se cadastrarem | — | todos |
+
 ### Backup da estrutura
 
 | Comando | O que faz | Opções | Quem usa |
@@ -550,7 +678,7 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 | `/arquivo exportar` | Gera um ZIP com tudo | `inicio` (opcional), `fim` (opcional), `historico` (opcional), `imagens` (opcional) | só o dono |
 | `/arquivo apagar-dados` | Apaga o que foi guardado | `usuario` (opcional) | só o dono |
 
-## 17. Todas as opções do /config
+## 18. Todas as opções do /config
 
 O **anti-nuke** e o **arquivo** não aparecem aqui de propósito: só o dono mexe neles, em `/antinuke` e `/arquivo configurar`.
 
@@ -562,7 +690,7 @@ O **anti-nuke** e o **arquivo** não aparecem aqui de propósito: só o dono mex
 | Canal de alertas | vazio | Onde a staff decide casos suspeitos. Vazio usa o de registros. |
 | Cargo marcado nos alertas | vazio | — |
 | Cargos da staff | vazio | Nunca são punidos automaticamente e podem usar os botões de moderação. |
-| Só o dono muda configurações | desligado | Vale para /config e /instalar. Só o dono liga e desliga. |
+| Só o dono muda configurações | desligado | Vale para /config, /modulos e /instalar. Só o dono liga e desliga. |
 
 ### Anti-spam
 
@@ -703,6 +831,38 @@ O **anti-nuke** e o **arquivo** não aparecem aqui de propósito: só o dono mex
 | Quem vê canais arquivados | vazio | Além dos administradores. Vale para os próximos canais arquivados. |
 | Mensagem de manutenção | Estamos arrumando a casa. Os canais voltam em breve. | — |
 | Mensagem de servidor arquivado | Este servidor não está mais ativo. Obrigado a todos que participaram! | — |
+
+### Estatísticas
+
+| Opção | Padrão | Escolhas e dicas |
+|---|---|---|
+| Contar estatísticas | ligado | Guarda só números, nunca o texto das mensagens. |
+| Fuso horário | Brasília | Brasília / Manaus / Rio Branco / Fernando de Noronha / Lisboa / Açores / Luanda / Maputo / Nova York / UTC. Decide quando começa o dia. |
+| Contar call com microfone fechado | ligado | Vale também para o tempo já registrado. |
+| Contar call com som desligado | ligado | — |
+| Contar call sozinho | ligado | Desligue para ninguém subir no ranking parado numa sala vazia. |
+| Contar o canal AFK | desligado | — |
+| Espera entre mensagens contadas | 0 s | Mensagens mais rápidas que isso não contam. 0 conta todas. |
+| Canais fora da conta | vazio | Uma categoria vale por todos os canais dela. |
+| Cargos fora da conta | vazio | — |
+| Canal do ranking automático | vazio | — |
+| Hora de publicar | 9 h | — |
+| Publicar todo dia | desligado | — |
+| Publicar toda segunda | ligado | — |
+| Publicar todo dia 1º | ligado | — |
+| Publicar todo 1º de janeiro | ligado | — |
+| Canal que avisa cargos ganhos | vazio | — |
+
+### Aniversários
+
+| Opção | Padrão | Escolhas e dicas |
+|---|---|---|
+| Aniversários | desligado | Desligado, o comando some e ninguém recebe parabéns. As datas ficam guardadas. |
+| Canal dos parabéns | vazio | — |
+| Hora dos parabéns | 9 h | No fuso escolhido em Estatísticas. |
+| Mensagem | Hoje é dia de festa! Parabéns, {pessoa}! | Use {pessoa} e {servidor}. |
+| Enviar cartão com a foto | ligado | Usa o mesmo fundo das boas-vindas. |
+| Cargo do dia | vazio | A pessoa fica com ele até o dia acabar. |
 
 ### Backup da estrutura
 

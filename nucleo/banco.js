@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS casos (
   criado_em INTEGER, expira_em INTEGER, anulado INTEGER DEFAULT 0, PRIMARY KEY (guild, numero));
 CREATE INDEX IF NOT EXISTS casos_usuario ON casos (guild, usuario, criado_em);
 CREATE TABLE IF NOT EXISTS temporarias (guild TEXT, usuario TEXT, tipo TEXT, expira_em INTEGER, caso INTEGER, PRIMARY KEY (guild, usuario, tipo));
+CREATE TABLE IF NOT EXISTS comandos_servidor (guild TEXT PRIMARY KEY, resumo TEXT, ids TEXT);
 CREATE TABLE IF NOT EXISTS quarentenas (guild TEXT, usuario TEXT, cargos TEXT NOT NULL, criado_em INTEGER, PRIMARY KEY (guild, usuario));
 `;
 

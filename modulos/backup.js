@@ -1147,7 +1147,7 @@ module.exports = {
     }
   },
   eventos: Object.fromEntries([...['channelCreate', 'channelDelete', 'roleCreate', 'roleDelete'].map((e) => [e, (ctx, x) => marcar(ctx, x.guild)]),
-    ...['channelUpdate', 'roleUpdate'].map((e) => [e, (ctx, a, b) => marcar(ctx, b.guild)]), ['guildUpdate', (ctx, a, b) => marcar(ctx, b)], ['guildDelete', (ctx, g) => { sujos.delete(g.id); }],
+    ...['channelUpdate', 'roleUpdate'].map((e) => [e, (ctx, a, b) => { if (!ctx.ehContador?.(b.id)) marcar(ctx, b.guild); }]), ['guildUpdate', (ctx, a, b) => marcar(ctx, b)], ['guildDelete', (ctx, g) => { sujos.delete(g.id); }],
     ['guildMemberAdd', (ctx, m) => (m.user.bot ? botChegou(ctx, m.guild, m.id) : null)],
     ['roleCreate', (ctx, r) => { marcar(ctx, r.guild); return r.tags?.botId ? botChegou(ctx, r.guild, r.tags.botId) : null; }]]),
   tarefas: [{ cada: MIN, fn: varrer }],

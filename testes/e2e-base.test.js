@@ -56,15 +56,15 @@ describe('configuração', () => {
     limpo(m);
   }));
   test('/ajuda lista os comandos para a staff', usar({}, async (m) => {
-    const r = await m.d.usarComando(m.mod, m.geral, 'ajuda');
-    assert.match(r.texto, /\/config/);
+    const r = await m.d.usarComando(m.mod, m.geral, 'ajuda'); await m.d.escolher(m.mod, r, 'cfg:ajuda', 'moderacao');
+    assert.match(r.texto, /<\/punir avisar:\d+>/);
     limpo(m);
   }));
   test('cada comando registrado aparece em /ajuda', usar({}, async (m) => {
-    const r = await m.d.usarComando(m.admin, m.geral, 'ajuda');
+    const r = await m.d.usarComando(m.dono, m.geral, 'ajuda');
     let tudo = r.texto;
-    for (const o of componentes(r.mensagem).find((c) => c.custom_id === 'cfg:ajuda')?.options ?? []) tudo += (await m.d.escolher(m.admin, r, 'cfg:ajuda', o.value)).texto;
-    for (const c of m.d.comandos.get('global').values()) assert.ok(tudo.includes(c.name), `faltou ${c.name}`);
+    for (const o of componentes(r.mensagem).find((c) => c.custom_id === 'cfg:ajuda')?.options ?? []) tudo += (await m.d.escolher(m.dono, r, 'cfg:ajuda', o.value)).texto;
+    for (const c of [...m.d.comandos.get('global').values(), ...m.d.comandos.get(m.g.id).values()]) assert.ok(tudo.includes(c.name), `faltou ${c.name}`);
     limpo(m);
   }));
 });

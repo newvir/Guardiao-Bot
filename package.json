@@ -1,6 +1,6 @@
 {
   "name": "bot-verificacao",
-  "version": "0.5.1",
+  "version": "0.7.0",
   "private": true,
   "main": "index.js",
   "engines": { "node": ">=22.13" },

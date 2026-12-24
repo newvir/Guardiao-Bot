@@ -52,7 +52,7 @@ async function montar({ servidor = {}, guild = {}, antes, pasta = fs.mkdtempSync
   m.reiniciar = async () => { await m.bot.parar(); await m.ligarBot(); };
   // Erros que o bot escreveu no console: exceções não tratadas em eventos e interações.
   m.errosDoBot = () => saida.filter((x) => x.k === 'error').map((x) => x.a.map((y) => y?.stack ?? String(y)).join(' '));
-  m.fechar = async () => { await m.bot.parar().catch(() => {}); await d.fechar(); Object.assign(console, originais); fs.rmSync(pasta, { recursive: true, force: true }); };
+  m.fechar = async () => { await m.bot?.parar().catch(() => {}); await d.fechar(); Object.assign(console, originais); fs.rmSync(pasta, { recursive: true, force: true }); };
   try { await m.ligarBot(); } catch (e) { await m.fechar(); throw e; }
   return m;
 }
