@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="escuro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guardião, o bot que cuida do seu servidor no Discord</title>
+<meta name="description" content="Bot de Discord em português: verificação +18, proteção contra golpes e invasões, backup, rankings, boas-vindas e atendimento. Nenhum comando é pago.">
+<meta name="theme-color" content="#5865f2">
+<meta property="og:title" content="Guardião, o bot que cuida do seu servidor no Discord">
+<meta property="og:description" content="Bot de Discord em português: verificação +18, proteção contra golpes e invasões, backup, rankings, boas-vindas e atendimento. Nenhum comando é pago.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:image" content="https://newvir.github.io/Guardiao-Bot/img/capa.png">
+<link rel="icon" href="img/icone.png" type="image/png">
+<link rel="stylesheet" href="estilo.css">
+<script>(function(){var t;try{t=localStorage.getItem('tema')}catch(e){}if(t!=='claro'&&t!=='escuro')t=matchMedia('(prefers-color-scheme: light)').matches?'claro':'escuro';document.documentElement.dataset.tema=t})()</script>
+</head>
+<body>
+<a class="pular" href="#conteudo">Ir para o conteúdo</a>
+<div class="cena grande">
+  <header class="topo">
+    <a class="marca" href="index.html"><img src="img/logo.webp" width="42" height="42" alt="">Guardião</a>
+    <a href="tutoriais.html">Tutoriais</a>
+    <a href="comandos.html">Comandos</a>
+    <a href="https://github.com/newvir/Guardiao-Bot" aria-label="Código no GitHub"><svg class="i" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path fill="currentColor" d="M216.5 362.5c-66-8-112.5-55.5-112.5-117 0-25 9-52 24-70-6.5-16.5-5.5-51.5 2-66 20-2.5 47 8 63 22.5 19-6 39-9 63.5-9s44.5 3 62.5 8.5c15.5-14 43-24.5 63-22 7 13.5 8 48.5 1.5 65.5 16 19 24.5 44.5 24.5 70.5 0 61.5-46.5 108-113.5 116.5 17 11 28.5 35 28.5 62.5l0 52C323 491.5 335.5 500 350.5 494 441 459.5 512 369 512 257 512 115.5 397 0 255.5 0S0 115.5 0 257c0 111 70.5 203 165.5 237.5 13.5 5 26.5-4 26.5-17.5l0-40c-7 3-16 5-24 5-33 0-52.5-18-66.5-51.5-5.5-13.5-11.5-21.5-23-23-6-.5-8-3-8-6 0-6 10-10.5 20-10.5 14.5 0 27 9 40 27.5 10 14.5 20.5 21 33 21s20.5-4.5 32-16c8.5-8.5 15-16 21-21z"/></svg></a>
+    <button id="tema" type="button"><svg class="i" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><path fill="currentColor" d="M288-32c8.4 0 16.3 4.4 20.6 11.7L364.1 72.3 468.9 46c8.2-2 16.9 .4 22.8 6.3S500 67 498 75.1l-26.3 104.7 92.7 55.5c7.2 4.3 11.7 12.2 11.7 20.6s-4.4 16.3-11.7 20.6L471.7 332.1 498 436.8c2 8.2-.4 16.9-6.3 22.8S477 468 468.9 466l-104.7-26.3-55.5 92.7c-4.3 7.2-12.2 11.7-20.6 11.7s-16.3-4.4-20.6-11.7L211.9 439.7 107.2 466c-8.2 2-16.8-.4-22.8-6.3S76 445 78 436.8l26.2-104.7-92.6-55.5C4.4 272.2 0 264.4 0 256s4.4-16.3 11.7-20.6L104.3 179.9 78 75.1c-2-8.2 .3-16.8 6.3-22.8S99 44 107.2 46l104.7 26.2 55.5-92.6 1.8-2.6c4.5-5.7 11.4-9.1 18.8-9.1zm0 144a144 144 0 1 0 0 288 144 144 0 1 0 0-288zm0 240a96 96 0 1 1 0-192 96 96 0 1 1 0 192z"/></svg><svg class="i" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path fill="currentColor" d="M256 0C114.6 0 0 114.6 0 256S114.6 512 256 512c68.8 0 131.3-27.2 177.3-71.4 7.3-7 9.4-17.9 5.3-27.1s-13.7-14.9-23.8-14.1c-4.9 .4-9.8 .6-14.8 .6-101.6 0-184-82.4-184-184 0-72.1 41.5-134.6 102.1-164.8 9.1-4.5 14.3-14.3 13.1-24.4S322.6 8.5 312.7 6.3C294.4 2.2 275.4 0 256 0z"/></svg></button>
+  </header>
+
+  <div class="chamada">
+    <h1>Quer entrar? Passa por ela.</h1>
+    <p>O Guardião confere quem chega, expulsa conta invadida, segura invasão e guarda cópia dos canais e cargos. Em português, e nenhum comando é pago.</p>
+    <div class="acoes"><a class="botao" data-convite href="tutoriais.html#colocar"><svg class="i" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><path fill="currentColor" d="M492.5 69.8c-.2-.3-.4-.6-.8-.7-38.1-17.5-78.4-30-119.7-37.1-.4-.1-.8 0-1.1 .1s-.6 .4-.8 .8c-5.5 9.9-10.5 20.2-14.9 30.6-44.6-6.8-89.9-6.8-134.4 0-4.5-10.5-9.5-20.7-15.1-30.6-.2-.3-.5-.6-.8-.8s-.7-.2-1.1-.2c-41.3 7.1-81.6 19.6-119.7 37.1-.3 .1-.6 .4-.8 .7-76.2 113.8-97.1 224.9-86.9 334.5 0 .3 .1 .5 .2 .8s.3 .4 .5 .6c44.4 32.9 94 58 146.8 74.2 .4 .1 .8 .1 1.1 0s.7-.4 .9-.7c11.3-15.4 21.4-31.8 30-48.8 .1-.2 .2-.5 .2-.8s0-.5-.1-.8-.2-.5-.4-.6-.4-.3-.7-.4c-15.8-6.1-31.2-13.4-45.9-21.9-.3-.2-.5-.4-.7-.6s-.3-.6-.3-.9 0-.6 .2-.9 .3-.5 .6-.7c3.1-2.3 6.2-4.7 9.1-7.1 .3-.2 .6-.4 .9-.4s.7 0 1 .1c96.2 43.9 200.4 43.9 295.5 0 .3-.1 .7-.2 1-.2s.7 .2 .9 .4c2.9 2.4 6 4.9 9.1 7.2 .2 .2 .4 .4 .6 .7s.2 .6 .2 .9-.1 .6-.3 .9-.4 .5-.6 .6c-14.7 8.6-30 15.9-45.9 21.8-.2 .1-.5 .2-.7 .4s-.3 .4-.4 .7-.1 .5-.1 .8 .1 .5 .2 .8c8.8 17 18.8 33.3 30 48.8 .2 .3 .6 .6 .9 .7s.8 .1 1.1 0c52.9-16.2 102.6-41.3 147.1-74.2 .2-.2 .4-.4 .5-.6s.2-.5 .2-.8c12.3-126.8-20.5-236.9-86.9-334.5zm-302 267.7c-29 0-52.8-26.6-52.8-59.2s23.4-59.2 52.8-59.2c29.7 0 53.3 26.8 52.8 59.2 0 32.7-23.4 59.2-52.8 59.2zm195.4 0c-29 0-52.8-26.6-52.8-59.2s23.4-59.2 52.8-59.2c29.7 0 53.3 26.8 52.8 59.2 0 32.7-23.2 59.2-52.8 59.2z"/></svg>Adicionar ao Discord</a><a class="botao claro" href="comandos.html">Ver comandos</a></div>
+  </div>
+  <img class="ela" src="img/plantao.webp" width="943" height="961" alt="A Guardiã, de fone amarelo e uniforme branco, entediada atrás da mesa de plantão">
+</div>
+<main id="conteudo">
+
+<section>
+  <h2>O turno dela</h2>
+  <div class="quadros">
+    <article class="q golpe"><div><h3>Golpe em quatro canais? Sai pelo colarinho.</h3><p>Conta invadida é expulsa, as mensagens somem e o dono verdadeiro recebe um convite para voltar.</p></div><img src="img/golpista.webp" width="1151" height="745" loading="lazy" alt="A Guardiã segura um ladrãozinho mascarado pelo gorro, sem dar importância"></article>
+    <article class="q idade"><h3>+18 de verdade</h3><p>A pessoa entra em uma sala de voz e o próprio Discord confere a idade. Passou, ganha o cargo e vê o servidor.</p><div class="emb" style="--c:#57f287"><b>Verificação concluída</b><span class="men">@Rafa</span></div></article>
+    <article class="q"><h3>Horas em call</h3><p>Gráficos de mensagens e de voz, por dia, semana, mês ou desde sempre.</p><div class="barras" role="img" aria-label="Exemplo de gráfico de horas em call por dia da semana, com o pico na sexta"><i style="height:42%"><u>S</u></i><i style="height:55%"><u>T</u></i><i style="height:48%"><u>Q</u></i><i style="height:70%"><u>Q</u></i><i style="height:100%"><u>S</u></i><i style="height:88%"><u>S</u></i><i style="height:64%"><u>D</u></i></div></article>
+    <article class="q"><h3>Top da semana</h3><ol class="top"><li><i class="av" style="background:#a3357a">L</i>Lia<span>42 h</span></li><li><i class="av" style="background:#5865f2">R</i>Rafa<span>37 h</span></li><li><i class="av" style="background:#1c7a45">T</i>Theo<span>21 h</span></li></ol><p>Quem chega a 50 horas pode ganhar o cargo Viciado. O nome é você que escolhe.</p></article>
+    <article class="q copia"><h3>Apagaram seus canais?</h3><p>O backup recria canais, cargos e permissões. Também monta o mesmo servidor em outro lugar.</p><p class="obs">As mensagens apagadas não voltam.</p></article>
+    <article class="q festa"><img src="img/bolo.webp" width="709" height="758" loading="lazy" alt="A Guardiã de chapéu de festa segurando um bolo, sem mudar a expressão"><div><h3>Ela lembra do seu aniversário</h3><p>E quase sorri. Cada um cadastra o dia, e os parabéns saem com cartão.</p></div></article>
+    <article class="q chega"><h3>Todo mundo é bem recebido</h3><p>Cartão com nome e foto para quem entra e para quem sai. O fundo pode ser o seu.</p><img src="img/boas-vindas.png" width="1000" height="340" loading="lazy" alt="Cartão de boas-vindas para Rafa Gonçalves, membro número 1.284"></article>
+  </div>
+</section>
+
+<section>
+  <h2>Entre na call e pergunte</h2>
+  <p class="abre">Clique em um participante para ouvir o que ela tem a dizer.</p>
+  <div class="call">
+    <p class="sala"><svg class="i" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><path fill="currentColor" d="M533.6 32.5c-10.3-8.4-25.4-6.8-33.8 3.5s-6.8 25.4 3.5 33.8C557.5 113.8 592 180.8 592 256s-34.5 142.2-88.7 186.3c-10.3 8.4-11.8 23.5-3.5 33.8s23.5 11.8 33.8 3.5C598.5 426.7 640 346.2 640 256S598.5 85.2 533.6 32.5zM473.1 107c-10.3-8.4-25.4-6.8-33.8 3.5s-6.8 25.4 3.5 33.8C475.3 170.7 496 210.9 496 256s-20.7 85.3-53.2 111.8c-10.3 8.4-11.8 23.5-3.5 33.8s23.5 11.8 33.8 3.5c43.2-35.2 70.9-88.9 70.9-149s-27.7-113.8-70.9-149zm-60.5 74.5c-10.3-8.4-25.4-6.8-33.8 3.5s-6.8 25.4 3.5 33.8C393.1 227.6 400 241 400 256s-6.9 28.4-17.7 37.3c-10.3 8.4-11.8 23.5-3.5 33.8s23.5 11.8 33.8 3.5C434.1 312.9 448 286.1 448 256s-13.9-56.9-35.4-74.5zM80 352l48 0 134.1 119.2c6.4 5.7 14.6 8.8 23.1 8.8 19.2 0 34.8-15.6 34.8-34.8l0-378.4c0-19.2-15.6-34.8-34.8-34.8-8.5 0-16.7 3.1-23.1 8.8L128 160 80 160c-26.5 0-48 21.5-48 48l0 96c0 26.5 21.5 48 48 48z"/></svg>Plantão</p>
+    <div class="grade">
+      <div class="fala"><img src="img/call.webp" width="1232" height="762" loading="lazy" alt="A Guardiã falando no microfone, com um dedo levantado"><p id="fala" role="status">Postou a mesma coisa em quatro canais em um minuto? Expulso a conta, apago tudo e mando um convite para o dono de verdade voltar.</p><span class="nome"><svg class="i" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><path fill="currentColor" d="M192 0C139 0 96 43 96 96l0 128c0 53 43 96 96 96s96-43 96-96l0-128c0-53-43-96-96-96zM48 184c0-13.3-10.7-24-24-24S0 170.7 0 184l0 40c0 97.9 73.3 178.7 168 190.5l0 49.5-48 0c-13.3 0-24 10.7-24 24s10.7 24 24 24l144 0c13.3 0 24-10.7 24-24s-10.7-24-24-24l-48 0 0-49.5c94.7-11.8 168-92.6 168-190.5l0-40c0-13.3-10.7-24-24-24s-24 10.7-24 24l0 40c0 79.5-64.5 144-144 144S48 303.5 48 224l0-40z"/></svg>Guardiã</span></div>
+      <div class="gente">
+        <button type="button" style="--c:#a3357a" aria-pressed="true" data-fala="Postou a mesma coisa em quatro canais em um minuto? Expulso a conta, apago tudo e mando um convite para o dono de verdade voltar."><svg class="i" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path fill="currentColor" d="M256 0c4.6 0 9.2 1 13.4 2.9L457.8 82.8c22 9.3 38.4 31 38.3 57.2-.5 99.2-41.3 280.7-213.6 363.2-16.7 8-36.1 8-52.8 0-172.4-82.5-213.1-264-213.6-363.2-.1-26.2 16.3-47.9 38.3-57.2L242.7 2.9C246.9 1 251.4 0 256 0zm0 66.8l0 378.1c138-66.8 175.1-214.8 176-303.4l-176-74.6 0 0z"/></svg><span class="nome">Anti-golpe</span></button>
+        <button type="button" style="--c:#1c7a45" aria-pressed="false" data-fala="Você entra na sala de voz e o Discord confere a idade. Eu só abro a porta. Documento eu não peço."><svg class="i" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><path fill="currentColor" d="M0 96C0 60.7 28.7 32 64 32l448 0c35.3 0 64 28.7 64 64L0 96zm0 48l576 0 0 272c0 35.3-28.7 64-64 64L64 480c-35.3 0-64-28.7-64-64L0 144zM247.3 416c20.2 0 35.3-19.4 22.4-35-14.7-17.7-36.9-29-61.7-29l-64 0c-24.8 0-47 11.3-61.7 29-12.9 15.6 2.2 35 22.4 35l142.5 0zM176 312a56 56 0 1 0 0-112 56 56 0 1 0 0 112zM360 208c-13.3 0-24 10.7-24 24s10.7 24 24 24l112 0c13.3 0 24-10.7 24-24s-10.7-24-24-24l-112 0zm0 96c-13.3 0-24 10.7-24 24s10.7 24 24 24l112 0c13.3 0 24-10.7 24-24s-10.7-24-24-24l-112 0z"/></svg><span class="nome">Verificação +18</span></button>
+        <button type="button" style="--c:#b3303a" aria-pressed="false" data-fala="Administrador apagando canal em massa perde os cargos na terceira. Aí a equipe aperta um botão e eu recrio os canais."><svg class="i" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><path fill="currentColor" d="M41-24.9c-9.4-9.4-24.6-9.4-33.9 0S-2.3-.3 7 9.1l528 528c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9L311.5 245.7c55-10.9 96.5-59.5 96.5-117.7 0-66.3-53.7-120-120-120-58.2 0-106.8 41.5-117.7 96.5L41-24.9zM235.6 305.4C147.9 316.6 80 391.5 80 482.3 80 498.7 93.3 512 109.7 512l332.5 0-206.6-206.6z"/></svg><span class="nome">Anti-nuke</span></button>
+        <button type="button" style="--c:#9a6a08" aria-pressed="false" data-fala="Copio canais, cargos e permissões todo dia. Vai que alguém resolve organizar o servidor."><svg class="i" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path fill="currentColor" d="M0 64C0 46.3 14.3 32 32 32l448 0c17.7 0 32 14.3 32 32l0 32c0 17.7-14.3 32-32 32L32 128C14.3 128 0 113.7 0 96L0 64zM32 176l448 0 0 240c0 35.3-28.7 64-64 64L96 480c-35.3 0-64-28.7-64-64l0-240zm152 64c-13.3 0-24 10.7-24 24s10.7 24 24 24l144 0c13.3 0 24-10.7 24-24s-10.7-24-24-24l-144 0z"/></svg><span class="nome">Backup</span></button>
+        <button type="button" style="--c:#404eed" aria-pressed="false" data-fala="Eu sei quantas horas você ficou em call este mês. Quer mesmo que eu publique?"><svg class="i" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path fill="currentColor" d="M192 80c0-26.5 21.5-48 48-48l32 0c26.5 0 48 21.5 48 48l0 352c0 26.5-21.5 48-48 48l-32 0c-26.5 0-48-21.5-48-48l0-352zM0 272c0-26.5 21.5-48 48-48l32 0c26.5 0 48 21.5 48 48l0 160c0 26.5-21.5 48-48 48l-32 0c-26.5 0-48-21.5-48-48L0 272zM432 96l32 0c26.5 0 48 21.5 48 48l0 288c0 26.5-21.5 48-48 48l-32 0c-26.5 0-48-21.5-48-48l0-288c0-26.5 21.5-48 48-48z"/></svg><span class="nome">Rankings</span></button>
+        <button type="button" style="--c:#6f42b5" aria-pressed="false" data-fala="Você escreve no meu privado e a equipe responde por um tópico. Eu só passo o recado."><svg class="i" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path fill="currentColor" d="M48 64c-26.5 0-48 21.5-48 48 0 15.1 7.1 29.3 19.2 38.4l208 156c17.1 12.8 40.5 12.8 57.6 0l208-156c12.1-9.1 19.2-23.3 19.2-38.4 0-26.5-21.5-48-48-48L48 64zM0 196L0 384c0 35.3 28.7 64 64 64l384 0c35.3 0 64-28.7 64-64l0-188-198.4 148.8c-34.1 25.6-81.1 25.6-115.2 0L0 196z"/></svg><span class="nome">Atendimento</span></button>
+      </div>
+    </div>
+    <div class="barra"><a class="botao verde" data-convite href="tutoriais.html#colocar"><svg class="i" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><path fill="currentColor" d="M492.5 69.8c-.2-.3-.4-.6-.8-.7-38.1-17.5-78.4-30-119.7-37.1-.4-.1-.8 0-1.1 .1s-.6 .4-.8 .8c-5.5 9.9-10.5 20.2-14.9 30.6-44.6-6.8-89.9-6.8-134.4 0-4.5-10.5-9.5-20.7-15.1-30.6-.2-.3-.5-.6-.8-.8s-.7-.2-1.1-.2c-41.3 7.1-81.6 19.6-119.7 37.1-.3 .1-.6 .4-.8 .7-76.2 113.8-97.1 224.9-86.9 334.5 0 .3 .1 .5 .2 .8s.3 .4 .5 .6c44.4 32.9 94 58 146.8 74.2 .4 .1 .8 .1 1.1 0s.7-.4 .9-.7c11.3-15.4 21.4-31.8 30-48.8 .1-.2 .2-.5 .2-.8s0-.5-.1-.8-.2-.5-.4-.6-.4-.3-.7-.4c-15.8-6.1-31.2-13.4-45.9-21.9-.3-.2-.5-.4-.7-.6s-.3-.6-.3-.9 0-.6 .2-.9 .3-.5 .6-.7c3.1-2.3 6.2-4.7 9.1-7.1 .3-.2 .6-.4 .9-.4s.7 0 1 .1c96.2 43.9 200.4 43.9 295.5 0 .3-.1 .7-.2 1-.2s.7 .2 .9 .4c2.9 2.4 6 4.9 9.1 7.2 .2 .2 .4 .4 .6 .7s.2 .6 .2 .9-.1 .6-.3 .9-.4 .5-.6 .6c-14.7 8.6-30 15.9-45.9 21.8-.2 .1-.5 .2-.7 .4s-.3 .4-.4 .7-.1 .5-.1 .8 .1 .5 .2 .8c8.8 17 18.8 33.3 30 48.8 .2 .3 .6 .6 .9 .7s.8 .1 1.1 0c52.9-16.2 102.6-41.3 147.1-74.2 .2-.2 .4-.4 .5-.6s.2-.5 .2-.8c12.3-126.8-20.5-236.9-86.9-334.5zm-302 267.7c-29 0-52.8-26.6-52.8-59.2s23.4-59.2 52.8-59.2c29.7 0 53.3 26.8 52.8 59.2 0 32.7-23.4 59.2-52.8 59.2zm195.4 0c-29 0-52.8-26.6-52.8-59.2s23.4-59.2 52.8-59.2c29.7 0 53.3 26.8 52.8 59.2 0 32.7-23.2 59.2-52.8 59.2z"/></svg>Adicionar ao Discord</a></div>
+  </div>
+</section>
+
+<section class="ficha">
+  <div class="perfil">
+    <div class="faixa"></div>
+    <img class="foto" src="img/logo.webp" width="124" height="124" loading="lazy" alt="">
+    <div class="dentro">
+      <h2>Guardião<em>APP</em></h2>
+      <h3>Sobre mim</h3>
+      <p>Cuido da porta, dos golpes e dos backups. Não durmo, mas pareço que sim.</p>
+      <h3>Cargos</h3>
+      <ul class="cargos"><li><i style="background:#5865f2"></i>Porteira</li><li><i style="background:#f23f43"></i>Anti-golpe</li><li><i style="background:#eb459e"></i>Moderação</li><li><i style="background:#f0b232"></i>Backup</li><li><i style="background:#23a55a"></i>Rankings</li><li><i style="background:#b473f5"></i>Aniversários</li></ul>
+    </div>
+  </div>
+  <img class="corpo" src="img/corpo.webp" width="603" height="1117" loading="lazy" alt="A Guardiã de corpo inteiro, com capa marinho, encostada em um escudo redondo">
+  <div>
+    <h2>Contrate em três passos</h2>
+    <ol class="passos">
+      <li><b>Adicione o bot ao servidor</b><p>Arraste o cargo dele para cima dos cargos da equipe. Ele só mexe em quem está abaixo.</p></li>
+      <li><b>Digite <code>/instalar</code></b><p>Ele mostra o que vai criar e só faz depois que você confirma.</p></li>
+      <li><b>Escolha o que usar em <code>/modulos</code></b><p>O que você desligar some da lista de comandos.</p></li>
+    </ol>
+    <p><a href="tutoriais.html#colocar">Ver o passo a passo completo</a></p>
+  </div>
+</section>
+
+<section>
+  <h2>Como usar</h2>
+  <p class="abre">O guia completo tem 8 minutos. O outro, de 4 minutos, mostra modelos de servidor, aparência e tags.</p>
+  <div class="videos"><div><iframe src="https://www.youtube-nocookie.com/embed/4LoO0l5A_I4?rel=0&hl=pt-BR" title="Como usar o Guardião, vídeo 1" loading="lazy" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe><a href="https://www.youtube.com/watch?v=4LoO0l5A_I4">Abrir no YouTube</a></div><div><iframe src="https://www.youtube-nocookie.com/embed/fYt3j_gZ-nw?rel=0&hl=pt-BR" title="Como usar o Guardião, vídeo 2" loading="lazy" allow="fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe><a href="https://www.youtube.com/watch?v=fYt3j_gZ-nw">Abrir no YouTube</a></div></div>
+</section>
+
+</main>
+<footer class="rodape">
+  <p>Guardião é um projeto independente, sem ligação com o Discord.</p>
+  <a href="tutoriais.html">Tutoriais</a>
+  <a href="comandos.html">Comandos</a>
+  <a href="https://github.com/newvir/Guardiao-Bot">Código no GitHub</a>
+</footer>
+<script src="config.js"></script>
+<script src="site.js"></script>
+</body>
+</html>
