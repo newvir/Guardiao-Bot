@@ -236,7 +236,7 @@ class DiscordFalso {
         } else if (bruto.length) { try { corpo = JSON.parse(bruto); } catch { falha(400, 50109, 'The request body contains invalid JSON.'); } }
         if (this.latencia) await new Promise((ok) => setTimeout(ok, this.latencia)); // d.latencia: ms por requisição
         reg.corpo = corpo; reg.arquivos = arquivos.map((a) => a.nome);
-        const f = this.falhas.find((x) => (!x.metodo || x.metodo === req.method) && x.rota.test(rota));
+        const f = this.falhas.find((x) => (!x.metodo || x.metodo === req.method) && x.rota.test(rota) && (!x.se || x.se(corpo)));
         if (f) {
           if (--f.vezes <= 0) this.falhas.splice(this.falhas.indexOf(f), 1);
           if (f.status === 429) { responder(429, { message: 'You are being rate limited.', retry_after: f.retryAfter ?? 0.05, global: false }, { 'retry-after': String(f.retryAfter ?? 0.05), 'x-ratelimit-scope': 'user' }); return; }

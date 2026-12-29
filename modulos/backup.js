@@ -423,6 +423,13 @@ function dadosCanal(guild, d, { nome = d.nome, pai, final, motivo }) {
   return o;
 }
 async function criarCanal(guild, o) {
+  try { return await criarNaCategoria(guild, o); } catch (e) {
+    // Categoria que tira algo do bot: o Discord recusa criar dentro dela com permissões diferentes. Cria fora, já com as permissões certas, e põe lá.
+    if (e.code !== 50013 || !o.parent) throw e; const r = await criarNaCategoria(guild, { ...o, parent: undefined });
+    try { await r.canal.setParent(o.parent, { lockPermissions: false, reason: o.reason }); return r; } catch (x) { await r.canal.delete(o.reason).catch(() => {}); throw x; }
+  }
+}
+async function criarNaCategoria(guild, o) {
   try { return { canal: await guild.channels.create(o) }; } catch (e) {
     if (SUBSTITUTO[o.type] === undefined) throw e;
     // Anúncio, palco e fórum exigem Comunidade; sem ela, usa o tipo comum mais próximo.

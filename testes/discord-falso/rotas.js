@@ -324,6 +324,8 @@ r('POST', '/guilds/:g/channels', (d, x) => {
   if (p.parent_id) { if (tipo === 4) invalido('parent_id', 'CHANNEL_PARENT_INVALID', 'Categories cannot have subcategories'); conferirPai(g, p.parent_id); }
   if ([...g.channels.values()].filter((c) => !THREADS.includes(c.type)).length >= 500) falha(400, 30013, 'Maximum number of guild channels reached (500)');
   const ow = p.permission_overwrites ? conferirOverwrites(d, g, x.ator, p.permission_overwrites) : structuredClone(pai?.permission_overwrites ?? []);
+  // Visto no Discord de verdade: dentro de uma categoria, o que difere dela só pode mexer em permissões que quem cria tem na própria categoria.
+  if (pai && p.permission_overwrites && !(R.base(g, x.ator) & P.Administrator)) { const la = pai.permission_overwrites ?? []; for (const id of new Set([...ow, ...la].map((o) => o.id))) { const [n, v] = [ow, la].map((l) => l.find((o) => o.id === id)); const mexe = (R.bits(n?.allow) ^ R.bits(v?.allow)) | (R.bits(n?.deny) ^ R.bits(v?.deny)); for (const [nome, bit] of Object.entries(P)) if (mexe & bit && !d.tem(g, x.ator, nome, pai)) semPerm(); } }
   const { permission_overwrites: _, type: _t, name, parent_id: _p, position, available_tags: tags, ...resto } = p;
   const c = d.criarCanal(g, { nome: nomeCanal(name, tipo), tipo, pai: p.parent_id ?? null, ...Object.fromEntries(Object.entries(resto).filter(([, v]) => v != null)) });
   c.permission_overwrites = ow; if (position != null) c.position = position; if (tags) c.available_tags = tags.map((t) => ({ moderated: false, emoji_id: null, emoji_name: null, ...t, id: d.id() }));

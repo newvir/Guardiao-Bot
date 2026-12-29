@@ -222,8 +222,10 @@ function acesso(guild, x, cargosNovos, daCategoria = []) {
   if (!verProprio && !x.cat?.ver) for (const o of daCategoria) mapa.set(o.id, { ...o });
   // "permitir" ganha de "negar" dentro da mesma lista; regra nova ganha da herdada.
   const por = (alvo, permitir, negar) => { const a = mapa.get(alvo) ?? { id: alvo, tipo: OverwriteType.Role, permitir: 0n, negar: 0n }; mapa.set(alvo, { ...a, permitir: (a.permitir & ~negar) | permitir, negar: (a.negar & ~permitir) | negar }); };
-  const FALAR = P.SendMessages | P.SendMessagesInThreads | P.CreatePublicThreads | P.CreatePrivateThreads | (voz || x.tipo === C.GuildCategory ? P.Speak | P.Stream : 0n);
-  const VER = P.ViewChannel | P.ReadMessageHistory | (voz || x.tipo === C.GuildCategory ? P.Connect : 0n);
+  // Dentro de uma categoria, repete as permissões dela até as de voz: o Discord recusa mudar o que ela tira do próprio bot.
+  const largo = voz || x.tipo === C.GuildCategory || Boolean(x.cat && !verProprio && !escreverProprio);
+  const FALAR = P.SendMessages | P.SendMessagesInThreads | P.CreatePublicThreads | P.CreatePrivateThreads | (largo ? P.Speak | P.Stream : 0n);
+  const VER = P.ViewChannel | P.ReadMessageHistory | (largo ? P.Connect : 0n);
   if (x.escrever === null && mapa.has(guild.id)) mapa.get(guild.id).negar &= ~FALAR; // "escrever: todos" numa categoria só de leitura
   if (ver) { por(guild.id, 0n, P.ViewChannel); for (const r of ver) por(id(r), VER, 0n); }
   if (escrever) { por(guild.id, 0n, FALAR); for (const r of escrever) por(id(r), FALAR | (escreverProprio || !x.ver ? VER : 0n), 0n); }
