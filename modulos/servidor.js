@@ -390,7 +390,15 @@ CREATE TABLE IF NOT EXISTS servidor_copias (id INTEGER PRIMARY KEY, guild TEXT, 
     ctx.db.run('DELETE FROM servidor_copias WHERE criado_em < ?', ctx.agora() - 30 * DIA);
   } }],
   preparar(ctx) {
-    ctx.fechado = (gid) => Boolean(fechado(ctx, gid));
+    ctx.fechado = (gid) => Boolean(fechado(ctx, gid)); ctx.canalArquivado = (gid, id) => ficha(ctx, gid, id)?.que === 'arquivo' || ctx.cfg(gid, 'servidor').categoriasArquivo.includes(id);
+    // Guarda no arquivo os canais que não são do bot nem do Discord. Categoria que ficar vazia sai.
+    ctx.canaisDoBot = (guild) => preservados(ctx, guild);
+    ctx.arquivarAntigos = async (guild, autor, motivo, dizer, ficam = new Set()) => {
+      const velhos = antigos(ctx, guild).filter((c) => !ficam.has(c.id)); const erros = []; let n = 0; const l = velhos.filter((c) => c.type !== C.GuildCategory);
+      for (const [k, c] of l.entries()) { if (k % 5 === 4) await dizer(`Arquivando… ${k + 1} de ${l.length}`); try { await arquivar(ctx, c, autor, motivo); n++; } catch (e) { erros.push(`${c.name}: ${explicar(e)}`); } }
+      for (const c of velhos.filter((x) => x.type === C.GuildCategory)) if (!ctx.cfg(guild.id, 'servidor').categoriasArquivo.includes(c.id) && !ctx.excecoes.canaisDe(guild).some((x) => x.parentId === c.id)) await c.delete(motivo).catch((e) => erros.push(`${c.name}: ${e.message}`));
+      return { n, erros };
+    };
     ctx.bus.on('idsTrocados', ({ guild, mapa }) => {
       const t = (x) => mapa.get(x) ?? x;
       for (const l of ctx.db.all('SELECT canal, estado, pai FROM servidor_ocultos WHERE guild = ?', guild.id)) ctx.db.run('UPDATE OR REPLACE servidor_ocultos SET canal = ?, estado = ?, pai = ? WHERE guild = ? AND canal = ?', t(l.canal), JSON.stringify(JSON.parse(l.estado).map((a) => ({ ...a, id: t(a.id) }))), l.pai && t(l.pai), guild.id, l.canal);

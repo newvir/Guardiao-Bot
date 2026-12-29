@@ -3,6 +3,7 @@ const {
   SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, ChannelSelectMenuBuilder,
   RoleSelectMenuBuilder, ModalBuilder, TextInputBuilder, TextInputStyle, ChannelType, PermissionFlagsBits: P,
 } = require('discord.js');
+const { AVULSOS } = require('../nucleo/categorias');
 const { cortar, explicar } = require('../nucleo/util');
 
 // Tudo que alguma parte do bot usa. /instalar diz o que falta, para nada falhar calado.
@@ -10,7 +11,7 @@ const NECESSARIAS = {
   ViewChannel: 'Ver canais', SendMessages: 'Enviar mensagens', EmbedLinks: 'Inserir links', AttachFiles: 'Anexar arquivos', ReadMessageHistory: 'Ver histórico de mensagens', AddReactions: 'Adicionar reações', MentionEveryone: 'Mencionar @everyone e cargos',
   ManageRoles: 'Gerenciar cargos', ManageChannels: 'Gerenciar canais', ManageGuild: 'Gerenciar servidor', ManageMessages: 'Gerenciar mensagens', ManageThreads: 'Gerenciar tópicos', ManageWebhooks: 'Gerenciar webhooks', ViewAuditLog: 'Ver registro de auditoria',
   CreatePublicThreads: 'Criar tópicos públicos', CreatePrivateThreads: 'Criar tópicos privados', SendMessagesInThreads: 'Enviar mensagens em tópicos', CreateInstantInvite: 'Criar convite',
-  KickMembers: 'Expulsar membros', BanMembers: 'Banir membros', ModerateMembers: 'Aplicar castigo a membros', Connect: 'Conectar', Speak: 'Falar', MoveMembers: 'Mover membros', UseExternalApps: 'Usar apps externos', CreateGuildExpressions: 'Criar expressões',
+  KickMembers: 'Expulsar membros', BanMembers: 'Banir membros', ModerateMembers: 'Aplicar castigo a membros', Connect: 'Conectar', Speak: 'Falar', MoveMembers: 'Mover membros', MuteMembers: 'Silenciar membros na voz', ManageNicknames: 'Gerenciar apelidos', UseExternalApps: 'Usar apps externos', CreateGuildExpressions: 'Criar expressões',
 };
 
 const linha = (...c) => new ActionRowBuilder().addComponents(...c);
@@ -49,14 +50,18 @@ function tela(ctx, guildId, nome, chave, aviso) {
 // Mostra só o que está ligado neste servidor e que a pessoa pode usar. Os nomes são clicáveis.
 function telaAjuda(ctx, i, id) {
   const cats = ctx.categorias.map((c) => ({ ...c, lista: c.comandos.filter((x) => ctx.podeUsar(i, x.permissao)) })).filter((c) => c.lista.length && ctx.categoriaLigada(i.guildId, c.id));
-  const c = cats.find((x) => x.id === id) ?? cats.find((x) => x.id !== 'geral') ?? cats[0]; if (!c) return { content: 'Nenhum comando está ligado para você neste servidor.', embeds: [], components: [] };
-  const texto = c.lista.map((x) => {
+  const reais = cats.filter((x) => x.id !== 'geral'); if (!cats.length) return { content: 'Nenhum comando está ligado para você neste servidor.', embeds: [], components: [] };
+  const link = (nome) => { const n = ctx.idComando(i.guildId, nome.split(' ')[0]); return n ? `</${nome}:${n}>` : `**/${nome}**`; }; const subsDe = (d) => d.options?.filter((o) => o.type <= 2) ?? [];
+  // O painel de "aniversario" e "sugestao" é só de administrador, embora o comando seja de todos.
+  const soAdm = new Set(['aniversario painel', 'sugestao painel']); const doNome = new Map(reais.flatMap((x) => x.lista).map((x) => [x.dados.name, x.dados.toJSON()]));
+  const avulsos = AVULSOS.flatMap((nome) => { const [base, sub] = nome.split(' '); const d = doNome.get(base); if (!d || (soAdm.has(nome) && !i.memberPermissions.has(P.Administrator))) return []; const x = sub ? subsDe(d).find((o) => o.name === sub) : d; return x ? [`${link(nome)} ${x.description}`] : []; });
+  const telas = [...(avulsos.length ? [{ id: 'inicio', nome: 'Comece aqui', descricao: 'Funcionam na hora, sem configurar nada antes.' }] : []), ...cats]; const c = telas.find((x) => x.id === id) ?? telas[0];
+  const texto = c.id === 'inicio' ? avulsos.join('\n') : c.lista.map((x) => {
     const d = x.dados.toJSON(); if (d.type && d.type !== 1) return `Botão direito > Apps > **${d.name}**`;
-    const link = (s) => { const n = ctx.idComando(i.guildId, d.name); const t = `${d.name}${s ? ` ${s}` : ''}`; return n ? `</${t}:${n}>` : `**/${t}**`; };
-    const subs = d.options?.filter((o) => o.type <= 2) ?? []; return subs.length ? subs.map((o) => `${link(o.name)} ${o.description}`).join('\n') : `${link()} ${d.description}`;
+    const subs = subsDe(d); return subs.length ? subs.map((o) => `${link(`${d.name} ${o.name}`)} ${o.description}`).join('\n') : `${link(d.name)} ${d.description}`;
   }).join('\n');
   const fim = i.memberPermissions.has(P.Administrator) ? '\n\n-# Comandos demais? Escolha o que aparece em `/modulos`.' : '';
-  return { content: '', embeds: [ctx.embed(`Ajuda · ${c.nome}`, `${c.descricao}\nToque em um comando para usar.\n\n${texto}${fim}`)], components: [linha(new StringSelectMenuBuilder().setCustomId('cfg:ajuda').addOptions(cats.map((x) => ({ value: x.id, label: x.nome, description: cortar(x.descricao, 100), default: x.id === c.id }))))] };
+  return { content: '', embeds: [ctx.embed(`Ajuda · ${c.nome}`, `${c.descricao}\nToque em um comando para usar.\n\n${texto}${fim}`)], components: [linha(new StringSelectMenuBuilder().setCustomId('cfg:ajuda').addOptions(telas.map((x) => ({ value: x.id, label: x.nome, description: cortar(x.descricao, 100), default: x.id === c.id }))))] };
 }
 
 function telaModulos(ctx, gid, aviso) {
@@ -64,6 +69,13 @@ function telaModulos(ctx, gid, aviso) {
   const n = ctx.categorias.filter((c) => on(c)).reduce((s, c) => s + c.comandos.length, 0);
   return { content: '', embeds: [ctx.embed('O que aparece neste servidor', `${aviso ? `${aviso}\n\n` : ''}**Liga e desliga de verdade**\n${cats.filter((c) => c.liga).map(l).join('\n')}\n\n**Só mostra ou esconde os comandos**\n${cats.filter((c) => !c.liga).map(l).join('\n')}\n\nEsconder a proteção **não** a desliga: ela continua trabalhando. Para mudar o que ela faz, use \`/config\`.\n\n-# ${n} comandos à mostra. Membros comuns veem só os deles.`)],
     components: [linha(new StringSelectMenuBuilder().setCustomId('cfg:cats').setPlaceholder('Marque o que quer usar').setMinValues(0).setMaxValues(cats.length).addOptions(cats.map((c) => ({ value: c.id, label: c.nome, description: cortar(c.descricao, 100), default: on(c) })))), linha(botao('cfg:preset:dia', 'Só o dia a dia'), botao('cfg:preset:tudo', 'Mostrar todos os comandos'))] };
+}
+
+// Sem isto, uma conta de administrador invadida desligaria as proteções sem deixar rastro. Trocar o próprio canal de registros avisa também no antigo.
+async function registrarMudanca(ctx, i, mod, campo, antes, agora) {
+  if (JSON.stringify(antes ?? null) === JSON.stringify(agora ?? null)) return; const ver = (v) => cortar(mostrar(campo, v), 900);
+  const titulo = 'Configuração mudada'; const texto = `**${mod.titulo} › ${campo.nome}**\n**Antes:** ${ver(antes)}\n**Agora:** ${ver(agora)}\n**Por:** <@${i.user.id}>`; await ctx.log(i.guild, titulo, texto, 'aviso');
+  const velho = mod.nome === 'geral' && campo.chave === 'canalLogs' ? i.guild.channels.cache.get(antes) : null; if (velho?.isTextBased()) await velho.send({ embeds: [ctx.embed(titulo, texto, 'aviso')], allowedMentions: { parse: [] } }).catch(() => {});
 }
 
 // Mantém os canais privados visíveis só para os cargos da staff atuais.
@@ -92,12 +104,14 @@ const barrado = (i, ctx) => (ctx.cfg(i.guildId, 'geral').soDono && i.user.id !==
 module.exports = {
   nome: 'geral', titulo: 'Geral', prefixo: 'cfg',
   descricao: 'Canais e cargos usados por todas as partes do bot.',
-  padrao: { canalLogs: null, canalAlertas: null, cargoAlerta: null, cargosStaff: [], cargoQuarentena: null, canalQuarentena: null, categoriaStaff: null, soDono: false, escondidas: [] },
+  padrao: { canalLogs: null, canalAlertas: null, cargoAlerta: null, cargosStaff: [], cargoQuarentena: null, canalQuarentena: null, categoriaStaff: null, soDono: false, imagens: true, escondidas: [] },
+  esquema: 'CREATE TABLE IF NOT EXISTS imagens_texto (guild TEXT, usuario TEXT, PRIMARY KEY (guild, usuario));', // quem prefere ler em texto
   campos: [
     { chave: 'canalLogs', nome: 'Canal de registros', tipo: 'canal' },
     { chave: 'canalAlertas', nome: 'Canal de alertas', tipo: 'canal', dica: 'Onde a staff decide casos suspeitos. Vazio usa o de registros.' },
     { chave: 'cargoAlerta', nome: 'Cargo marcado nos alertas', tipo: 'cargo' },
     { chave: 'cargosStaff', nome: 'Cargos da staff', tipo: 'cargos', dica: 'Nunca são punidos automaticamente e podem usar os botões de moderação.' },
+    { chave: 'imagens', nome: 'Respostas em imagem', tipo: 'bool', dica: 'Desligado, tudo volta a ser texto para o servidor inteiro. Ligado, cada pessoa ainda pode trocar no botão da resposta.' },
     { chave: 'soDono', nome: 'Só o dono muda configurações', tipo: 'bool', dica: 'Vale para /config, /modulos e /instalar. Só o dono liga e desliga.' },
   ],
   comandos: [
@@ -117,6 +131,7 @@ module.exports = {
     { dados: new SlashCommandBuilder().setName('modulos').setDescription('Liga, desliga e esconde partes do bot'), permissao: 'admin', executar: (i, ctx) => i.editReply(barrado(i, ctx) ?? telaModulos(ctx, i.guildId)) },
   ],
   async componente(i, ctx) {
+    if (i.customId.startsWith('cfg:ver:')) return ctx.trocarImagem(i);
     if (i.customId === 'cfg:ajuda') return i.update(telaAjuda(ctx, i, i.values[0]));
     if (!i.memberPermissions.has(P.Administrator)) return i.reply({ content: 'Só administradores.', flags: 64 });
     const nao = barrado(i, ctx); if (nao) return i.reply({ content: nao, flags: 64 });
@@ -149,7 +164,7 @@ module.exports = {
       const campo = mod.campos.find((c) => c.chave === i.values[0]);
       const atual = ctx.cfg(i.guildId, mod.nome)[campo.chave];
       if (campo.chave === 'soDono' && mod.nome === 'geral' && i.user.id !== i.guild.ownerId) return i.update(tela(ctx, i.guildId, mod.nome, null, '⚠️ Só o dono do servidor liga ou desliga essa opção.'));
-      if (campo.tipo === 'bool') { ctx.salvarCfg(i.guildId, mod.nome, { [campo.chave]: !atual }); return i.update(tela(ctx, i.guildId, mod.nome, null, `✅ ${campo.nome}: ${mostrar(campo, !atual)}`)); }
+      if (campo.tipo === 'bool') { ctx.salvarCfg(i.guildId, mod.nome, { [campo.chave]: !atual }); await registrarMudanca(ctx, i, mod, campo, atual, !atual); return i.update(tela(ctx, i.guildId, mod.nome, null, `✅ ${campo.nome}: ${mostrar(campo, !atual)}`)); }
       if (['numero', 'texto', 'lista'].includes(campo.tipo)) {
         const inp = new TextInputBuilder().setCustomId('v').setLabel(cortar(campo.nome, 45)).setRequired(false).setStyle(campo.tipo === 'numero' ? TextInputStyle.Short : TextInputStyle.Paragraph).setMaxLength(campo.tipo === 'numero' ? 20 : Math.min(campo.max ?? 4000, 4000));
         const texto = Array.isArray(atual) ? atual.join('\n') : String(atual ?? '');
@@ -171,6 +186,7 @@ module.exports = {
     }
     const antes = ctx.cfg(i.guildId, mod.nome)[campo.chave];
     ctx.salvarCfg(i.guildId, mod.nome, { [campo.chave]: v });
+    await registrarMudanca(ctx, i, mod, campo, antes, v);
     await i.update(tela(ctx, i.guildId, mod.nome, campo.chave, `✅ ${campo.nome} salvo.`));
     if (mod.nome === 'geral' && campo.chave === 'cargosStaff') await acessoStaff(ctx, i.guild, antes, v);
   },

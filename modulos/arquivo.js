@@ -452,7 +452,7 @@ async function rodar(ctx, id) {
       } catch (e) { console.error('[arquivo] envio por DM:', e.message); }
     }
     for (const p of partes ?? []) if (p !== destino) await fs.promises.rm(p, { force: true });
-    const texto = `${resumo} ${enviado ? 'Enviada na sua DM. ' : partes ? 'Não consegui enviar por DM. ' : 'Grande demais para enviar por DM. '}Cópia na máquina do bot: \`${path.resolve(destino)}\``;
+    const texto = `${resumo} ${enviado ? 'Enviada na sua DM. ' : partes ? 'Não consegui enviar por DM. ' : 'Grande demais para enviar por DM. '}Cópia na máquina do bot: \`${path.resolve(destino)}\`${ctx.prazoExportacao?.(x.guild, enviado) ?? ''}`;
     mudarExp(ctx, id, { estado: 'pronta', resultado: texto, terminado_em: ctx.agora() });
     await limparExp(ctx, x);
     await encerrar(ctx, x, `✅ ${texto}`);

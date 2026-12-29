@@ -1,8 +1,9 @@
 // Registros permanentes: eventos em canais e auditoria guardada no banco.
 const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, AttachmentBuilder, AuditLogEvent: A, PermissionFlagsBits: P, PermissionsBitField, SnowflakeUtil } = require('discord.js');
 const { MIN, HORA, DIA, cortar, lerDuracao, textoDuracao, quando } = require('../nucleo/util');
+const { Quadro } = require('../nucleo/grafico'); const { lerPng, amostra, baixar } = require('../nucleo/cartao');
 
-const TIPOS = { entradas: 'Entradas e saídas', apagadas: 'Mensagens apagadas', editadas: 'Mensagens editadas', massa: 'Apagadas em massa', membros: 'Cargos e apelidos', estrutura: 'Canais, cargos e servidor', voz: 'Voz', convites: 'Convites', manuais: 'Moderação feita na mão' };
+const TIPOS = { entradas: 'Entradas e saídas', apagadas: 'Mensagens apagadas', editadas: 'Mensagens editadas', massa: 'Apagadas em massa', membros: 'Cargos e apelidos', perfis: 'Foto e nome de perfil', estrutura: 'Canais, cargos e servidor', voz: 'Voz', convites: 'Convites', manuais: 'Moderação feita na mão' };
 const POR_PAGINA = 8;
 const espera = { ms: 2500 }; // a auditoria chega logo depois (ou antes) do evento
 
@@ -30,14 +31,15 @@ const CHAVES = { nick: 'Apelido', name: 'Nome', topic: 'Tópico', nsfw: '+18', r
 // ---- envio agrupado: uma invasão gera centenas de eventos e o Discord limita as mensagens por canal ----
 const filas = new Map();
 const canalDoLog = (ctx, guild, tipo) => { const c = ctx.cfg(guild.id, 'registros'); return c[`${tipo}Canal`] ?? ctx.cfg(guild.id, 'geral').canalLogs; };
-function publicar(ctx, guild, tipo, titulo, texto, cor = 'info', arquivo) {
+function publicar(ctx, guild, tipo, titulo, texto, cor = 'info', arquivo, imagem) {
   if (!ctx.cfg(guild.id, 'registros')[tipo]) return;
   const id = canalDoLog(ctx, guild, tipo);
   if (!id || !guild.channels.cache.has(id)) return;
   if (!filas.has(id)) filas.set(id, { ctx, guild, itens: [], perdidos: 0, enviando: false });
   const f = filas.get(id);
   if (f.itens.length >= 300) { f.perdidos++; return; }
-  f.itens.push({ embed: ctx.embed(titulo, texto, cor), tam: Math.min(titulo.length, 256) + Math.min(String(texto).length, 4000), arquivo });
+  const embed = ctx.embed(titulo, texto, cor); if (imagem) embed.setImage(`attachment://${imagem}`);
+  f.itens.push({ embed, tam: Math.min(titulo.length, 256) + Math.min(String(texto).length, 4000), arquivos: [arquivo ?? []].flat() });
   f.timer ??= setTimeout(() => descarregar(id), 1500).unref();
 }
 async function descarregar(id) {
@@ -47,7 +49,7 @@ async function descarregar(id) {
   while (f.itens.length || f.perdidos) {
     const embeds = []; const files = []; let tam = 0;
     // Limite do Discord: 10 embeds e 6000 caracteres por mensagem.
-    while (f.itens.length && embeds.length < 10 && (!embeds.length || tam + f.itens[0].tam < 5500)) { const x = f.itens.shift(); embeds.push(x.embed); tam += x.tam; if (x.arquivo) files.push(x.arquivo); }
+    while (f.itens.length && embeds.length < 10 && (!embeds.length || (tam + f.itens[0].tam < 5500 && files.length + f.itens[0].arquivos.length <= 10))) { const x = f.itens.shift(); embeds.push(x.embed); tam += x.tam; files.push(...x.arquivos); }
     const content = !f.itens.length && f.perdidos ? `⚠️ Mais ${f.perdidos} registros não couberam aqui.` : undefined;
     if (content) f.perdidos = 0;
     await f.guild.channels.cache.get(id)?.send({ ...(content ? { content } : {}), embeds, files, allowedMentions: { parse: [] } }).catch((e) => console.error(`[${f.guild.name}] registro falhou: ${e.message}`));
@@ -65,6 +67,30 @@ function ignorarCanal(ctx, guild, canal) {
 }
 const arquivada = async (ctx, guildId, id) => { try { return await ctx.mensagemArquivada?.(guildId, id) ?? null; } catch { return null; } };
 const textoAnexos = (m) => [...(m.attachments?.values() ?? [])].slice(0, 10).map((a) => `📎 ${a.name} · ${a.contentType ?? 'tipo desconhecido'} · ${Math.ceil((a.size ?? 0) / 1024)} KB`);
+// O Discord apaga o arquivo pouco depois da mensagem: baixa na hora, com tampa de spoiler. O limite por minuto segura uma invasão cheia de fotos.
+const copias = new Map(); const MAX_IMG = 8e6;
+async function copiarImagens(ctx, guild, m) {
+  if (!ctx.cfg(guild.id, 'registros').imagens) return []; const l = [...(m.attachments?.values() ?? [])].filter((a) => a.contentType?.startsWith('image/') && a.size <= MAX_IMG).slice(0, 4); if (!l.length) return [];
+  const minuto = Math.floor(ctx.agora() / MIN); const c = copias.get(guild.id); const n = c?.minuto === minuto ? c.n : 0; if (n + l.length > 20) return []; copias.set(guild.id, { minuto, n: n + l.length });
+  const r = await Promise.all(l.map(async (a, k) => { for (const u of [a.proxyURL, a.url]) { const b = u && await baixar(u).catch(() => null); if (b?.length) return new AttachmentBuilder(b, { name: `SPOILER_${m.id}-${k + 1}.${/\.(\w{2,5})$/.exec(a.name ?? '')?.[1] ?? 'png'}` }); } return null; }));
+  return r.filter(Boolean);
+}
+// Foto antiga e nova lado a lado.
+async function fotoAntesDepois(antes, depois) {
+  const url = (u) => u.displayAvatarURL({ extension: 'png', forceStatic: true, size: 256 }); const [a, b] = await Promise.all([antes, depois].map((u) => baixar(url(u)).then(lerPng).catch(() => null))); if (!b) return null;
+  const q = new Quadro(620, 280); const por = (im, x0) => { if (!im) { q.texto('sem cópia', x0 + 128, 128, { alinhar: 0.5 }); return; } for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const c = amostra(im, x * im.l / 256, y * im.a / 256, im.l / 256); q.ponto(x0 + x, 12 + y, c, c[3]); } };
+  por(a, 12); por(b, 352); q.traco(284, 140, 336, 140, [242, 243, 245], 5); q.traco(320, 124, 336, 140, [242, 243, 245], 5); q.traco(320, 156, 336, 140, [242, 243, 245], 5); return q.png();
+}
+const ultimoPerfil = new Map();
+async function aoMudarPerfil(ctx, antes, depois) {
+  if (antes.partial || depois.bot) return; const foto = antes.avatar !== depois.avatar; const nomes = [['Nome de usuário', antes.username, depois.username], ['Nome exibido', antes.globalName, depois.globalName]].filter(([, a, b]) => a !== b); if (!foto && !nomes.length) return;
+  const onde = ctx.client.guilds.cache.filter((g) => g.members.cache.has(depois.id) && ctx.cfg(g.id, 'registros').perfis && canalDoLog(ctx, g, 'perfis')); if (!onde.size) return;
+  // Trocar a foto sem parar não pode encher o canal nem gastar o processador.
+  const t = ctx.agora(); const u = (ultimoPerfil.get(depois.id) ?? []).filter((x) => t - x < 10 * MIN); if (u.length >= 5) return; ultimoPerfil.delete(depois.id); ultimoPerfil.set(depois.id, [...u, t]); if (ultimoPerfil.size > 2000) ultimoPerfil.delete(ultimoPerfil.keys().next().value);
+  const png = foto ? await fotoAntesDepois(antes, depois).catch(() => null) : null; const nome = `foto-${depois.id}-${t}.png`;
+  const texto = [`**Pessoa:** <@${depois.id}> (\`${depois.id}\`)`, ...nomes.map(([k, a, b]) => `**${k}:** ${semLink(a ?? '—')} → ${semLink(b ?? '—')}`), ...(foto ? [depois.avatar ? (png ? '**Foto:** antes e depois' : `**Foto:** [nova](${depois.displayAvatarURL({ size: 512 })})`) : '**Foto:** removida'] : [])].join('\n');
+  for (const g of onde.values()) publicar(ctx, g, 'perfis', foto && nomes.length ? 'Foto e nome mudados' : foto ? 'Foto de perfil mudada' : 'Nome mudado', texto, 'info', png ? new AttachmentBuilder(png, { name: nome }) : null, png ? nome : null);
+}
 const dormir = () => new Promise((r) => { setTimeout(r, espera.ms).unref?.(); });
 
 async function aoApagar(ctx, m) {
@@ -73,11 +99,11 @@ async function aoApagar(ctx, m) {
   const a = m.partial ? await arquivada(ctx, guild.id, m.id) : null;
   const autor = m.author?.id ?? a?.autor_id; const conteudo = m.partial ? a?.conteudo : m.content;
   if (a?.autor_id && ctx.client.users.cache.get(a.autor_id)?.bot) return;
-  if (espera.ms) await dormir();
+  const imagens = await copiarImagens(ctx, guild, m); if (espera.ms) await dormir();
   const quem = autor && recente(ctx, `apagou:${m.channelId}:${autor}`);
   const enviada = m.createdTimestamp || SnowflakeUtil.timestampFrom(m.id);
   publicar(ctx, guild, 'apagadas', 'Mensagem apagada', [`**Autor:** ${autor ? `<@${autor}> (\`${autor}\`)` : 'desconhecido'}`, `**Canal:** <#${m.channelId}> · enviada ${quando(enviada)}`, ...(quem ? [`**Apagada por:** <@${quem.autor}>`] : []),
-    '', cortar(conteudo, 3000) || (m.partial && !a ? '*Conteúdo desconhecido: a mensagem é de antes de eu ligar ou saiu da memória.*' : '*Sem texto.*'), ...textoAnexos(m)].join('\n'), 'grave');
+    '', cortar(conteudo, 3000) || (m.partial && !a ? '*Conteúdo desconhecido: a mensagem é de antes de eu ligar ou saiu da memória.*' : '*Sem texto.*'), ...textoAnexos(m)].join('\n'), 'grave', imagens);
 }
 async function aoEditar(ctx, antes, depois) {
   const { guild } = depois;
@@ -124,7 +150,7 @@ function detalhar(e) {
       if (dif.length) l.push(`${nome}: ${dif.join(', ')}`);
     } else if (key === 'communication_disabled_until') l.push(novo ? `Silenciado até ${quando(Date.parse(novo))}` : 'Silenciamento retirado');
     else if (key === 'permission_overwrites') l.push('Permissões do canal definidas');
-    else if (!['id', 'type', 'flags', 'guild_id', 'channel_id', 'inviter_id', 'uses', 'temporary'].includes(key)) l.push(`${CHAVES[key] ?? key}: ${curto(old)} → ${curto(novo)}`);
+    else if (!['id', 'type', 'flags', 'guild_id', 'channel_id', 'inviter_id', 'uses', 'temporary'].includes(key)) l.push(`${CHAVES[key] ?? key}: ${semLink(curto(old))} → ${semLink(curto(novo))}`);
   }
   if ([A.ChannelOverwriteCreate, A.ChannelOverwriteUpdate, A.ChannelOverwriteDelete].includes(e.action) && e.extra?.id) l.unshift(`Para: ${e.guild?.roles?.cache.has(e.extra.id) || e.extra.name ? `<@&${e.extra.id}>${e.extra.name ? ` (${e.extra.name})` : ''}` : `<@${e.extra.id}>`}`);
   if (e.extra?.count) l.push(`Quantidade: ${e.extra.count}`);
@@ -132,6 +158,8 @@ function detalhar(e) {
   if (e.extra?.removed) l.push(`Removidos: ${e.extra.removed}`);
   return cortar(l.join('\n'), 1500);
 }
+// Apelido e nome são escritos por membros: "[clique](site)" viraria um link disfarçado no canal da equipe.
+const semLink = (t) => String(t).replace(/([\\[\]()*_~`|<>])/g, '\\$1');
 const ehCanal = (acao) => [A.ChannelCreate, A.ChannelUpdate, A.ChannelDelete, A.ChannelOverwriteCreate, A.ChannelOverwriteUpdate, A.ChannelOverwriteDelete, A.ThreadCreate, A.ThreadUpdate, A.ThreadDelete, A.MessageBulkDelete].includes(acao);
 const ehCargo = (acao) => [A.RoleCreate, A.RoleUpdate, A.RoleDelete].includes(acao);
 const ehPessoa = (acao) => [A.MemberKick, A.MemberBanAdd, A.MemberBanRemove, A.MemberUpdate, A.MemberRoleUpdate, A.BotAdd, A.MessageDelete, A.MessagePin, A.MessageUnpin, ...DO_AUTOMOD].includes(acao);
@@ -223,11 +251,12 @@ function podeAuditar(i, ctx) {
 const LIGADOS = Object.fromEntries(Object.keys(TIPOS).flatMap((t) => [[t, t !== 'voz'], [`${t}Canal`, null]]));
 module.exports = {
   nome: 'registros', titulo: 'Registros', prefixo: 'rg', descricao: 'Guarda o que acontece no servidor. Cada tipo pode ter um canal próprio; vazio usa o canal de registros.',
-  padrao: { ...LIGADOS, ignorados: [], casosManuais: true, auditoria: true, retencaoDias: 365 },
+  padrao: { ...LIGADOS, imagens: true, ignorados: [], casosManuais: true, auditoria: true, retencaoDias: 365 },
   campos: [
     ...Object.entries(TIPOS).map(([chave, nome]) => ({ chave, nome, tipo: 'bool' })),
     ...Object.entries(TIPOS).map(([t, nome]) => ({ chave: `${t}Canal`, nome: `Canal: ${nome}`, tipo: 'canal' })),
     { chave: 'ignorados', nome: 'Canais ignorados', tipo: 'canais', canalTipos: [0, 2, 4, 5, 13, 15, 16], dica: 'Mensagens daqui não são registradas. Aceita categorias.' },
+    { chave: 'imagens', nome: 'Copiar imagens apagadas', tipo: 'bool', dica: 'Vão com tampa de spoiler. Até 8 MB cada.' },
     { chave: 'casosManuais', nome: 'Punição feita na mão vira caso', tipo: 'bool' },
     { chave: 'auditoria', nome: 'Guardar auditoria no banco', tipo: 'bool' },
     { chave: 'retencaoDias', nome: 'Guardar auditoria por', tipo: 'numero', min: 0, max: 3650, unidade: 'dias', dica: 'O Discord só guarda 45 dias. 0 = para sempre.' },
@@ -259,6 +288,7 @@ CREATE INDEX IF NOT EXISTS registros_auditoria_quando ON registros_auditoria (gu
   eventos: {
     messageDelete: aoApagar,
     messageUpdate: aoEditar,
+    userUpdate: aoMudarPerfil,
     messageDeleteBulk: aoApagarMuitas,
     guildAuditLogEntryCreate: aoAuditar,
     guildMemberAdd(ctx, m) {
@@ -285,7 +315,7 @@ CREATE INDEX IF NOT EXISTS registros_auditoria_quando ON registros_auditoria (gu
       if (dias) ctx.db.run('DELETE FROM registros_auditoria WHERE guild = ? AND quando < ?', g.id, ctx.agora() - dias * DIA);
     }
   } }],
-  aoInstalar: 'entradas, mensagens apagadas e editadas, cargos, canais, convites e ações manuais, no canal de registros; auditoria guardada por 1 ano.',
+  aoInstalar: 'entradas e saídas, mensagens apagadas (com as imagens) e editadas, foto e nome de perfil, cargos, canais, convites e ações manuais, no canal de registros; auditoria guardada por 1 ano.',
   async instalar(guild, ctx) {
     if (!guild.members.me.permissions.has(P.ViewAuditLog)) throw new Error('falta ao meu cargo a permissão Ver registro de auditoria. Sem ela só registro mensagens, entradas e voz');
     const n = await importar(ctx, guild);

@@ -1,5 +1,6 @@
 // /ranking, /stats, /contador, /cargo-atividade, /estatisticas e /privacidade. A conta em si fica em nucleo/contagem.js.
 const zlib = require('node:zlib');
+const { PRONTOS: NIVEIS_PRONTOS } = require('../nucleo/niveis-prontos');
 const { createHash } = require('node:crypto');
 const {
   SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, AttachmentBuilder, SnowflakeUtil,
@@ -9,6 +10,7 @@ const { MIN, HORA, DIA, cortar, explicar, quando } = require('../nucleo/util');
 const { problemaCargoSimples } = require('../nucleo/verificacao-regras');
 const N = require('../nucleo/contagem');
 const { desenhar } = require('../nucleo/grafico');
+const oficina = require('../nucleo/oficina'); const { fotoDe, cartaoDe } = require('../nucleo/cartao'); const { CENAS } = require('../nucleo/perfil-imagem');
 
 const linha = (...c) => new ActionRowBuilder().addComponents(...c);
 const botao = (id, rotulo, estilo = ButtonStyle.Secondary, off = false) => new ButtonBuilder().setCustomId(`st:${id}`).setLabel(rotulo).setStyle(estilo).setDisabled(off);
@@ -17,7 +19,7 @@ const num = (n) => n.toLocaleString('pt-BR');
 const pausa = (ms) => new Promise((ok) => { setTimeout(ok, ms).unref(); });
 const VOZ = [C.GuildVoice, C.GuildStageVoice]; const TEXTO = [C.GuildText, C.GuildAnnouncement, C.GuildVoice, C.GuildStageVoice];
 const tempo = (ms) => { const m = Math.floor(ms / MIN); if (!m) return ms > 0 ? 'menos de 1 min' : '0 min'; const h = Math.floor(m / 60); return h ? `${num(h)} h${m % 60 && h < 100 ? ` ${m % 60} min` : ''}` : `${m} min`; };
-const TIPOS = { geral: 'Resumo', msgs: 'Mensagens', voz: 'Tempo em call', canais: 'Canais de texto', canaisvoz: 'Canais de voz', emojis: 'Emojis', convites: 'Convites', jogos: 'Jogos' };
+const TIPOS = { geral: 'Resumo', msgs: 'Mensagens', voz: 'Tempo em call', canais: 'Canais com mais mensagens', canaisvoz: 'Canais com mais call', emojis: 'Emojis', convites: 'Convites', jogos: 'Jogos' };
 const VISTAS = { geral: 'Mensagens e call', horas: 'Horários do dia', semana: 'Dias da semana', dias: 'Dias mais e menos ativos', membros: 'Entradas e saídas', status: 'Pessoas online', emojis: 'Emojis' };
 const temPresencas = (ctx) => ctx.client.options.intents.has(GatewayIntentBits.GuildPresences);
 const SEM_PRESENCAS = 'Isto precisa de uma permissão extra, que vem desligada. Quem cuida do bot liga **Presence Intent** no portal do Discord, escreve `PRESENCAS=1` no arquivo `.env` e reinicia o bot.';
@@ -57,28 +59,55 @@ async function linhasDe(ctx, guild, tipo, l, inicio = 0) {
 const desde = (ctx, gid) => ctx.db.get('SELECT desde FROM estatisticas_inicio WHERE guild = ?', gid)?.desde;
 const rodape = (ctx, guild) => { const d = desde(ctx, guild.id); return d ? `\n-# Contando desde ${quando(d, 'd')}.` : ''; };
 
-async function resumo(ctx, guild, per, ve, titulo, tam = 5) {
-  const partes = [['msgs', 'Mensagens', tam], ['voz', 'Tempo em call', tam], ['canais', 'Canais de texto', 3], ['canaisvoz', 'Canais de voz', 3]]; const t = conta.soma(guild, per);
+// ---- ranking em imagem ----
+const IMG = { msgs: ['Mensagens', 'pena', (v) => num(v)], voz: ['Tempo em call', 'fone', tempo], convites: ['Convites', 'estrela', (v) => num(v)] };
+const prontas = new Map(); // a mesma imagem pedida de novo, ou por várias pessoas juntas, é desenhada uma vez só
+async function itensImagem(guild, tipo, l, inicio, eu) {
+  await nomes(guild, l.map((x) => x.id)); // carrega quem falta
+  return Promise.all(l.map(async (x, k) => { const m = guild.members.cache.get(x.id); const u = m?.user ?? guild.client.users.cache.get(x.id); return { pos: inicio + k + 1, nome: m?.displayName ?? u?.displayName ?? 'Conta apagada', usuario: u?.username ?? 'membro', valor: IMG[tipo][2](x.v), v: x.v, eu: x.id === eu, foto: await fotoDe((m ?? u)?.displayAvatarURL({ extension: 'png', forceStatic: true, size: 128 })) }; }));
+}
+/** partes: [{ tipo, lista, inicio, titulo? }]. Devolve { arquivo, marca } ou null: sem imagem, quem chama mostra o texto de sempre. */
+async function imagemRanking(ctx, guild, { titulo, sub, partes, eu, primeira = true }) {
+  const c = ctx.cfg(guild.id, 'estatisticas'); if (!c.imagemRanking || !ctx.cfg(guild.id, 'geral').imagens || !partes.some((p) => p.lista.length)) return null;
+  try {
+    const d = { titulo, sub, cena: c.cenaRanking, tema: 'noite', mascote: primeira, partes: await Promise.all(partes.map(async (p) => ({ titulo: p.titulo ?? IMG[p.tipo][0], icone: IMG[p.tipo][1], podio: p.inicio === 0, itens: await itensImagem(guild, p.tipo, p.lista, p.inicio, eu), maior: p.maior ?? p.lista[0]?.v ?? 0 }))) };
+    const h = createHash('sha1'); h.update(JSON.stringify(d, (k, v) => (k === 'foto' ? undefined : v))); for (const p of d.partes) for (const x of p.itens) h.update(x.foto ?? '-'); const marca = h.digest('hex');
+    if (!prontas.has(marca)) { const p = oficina.desenhar('ranking', d); prontas.set(marca, p); p.catch(() => prontas.delete(marca)); if (prontas.size > 12) prontas.delete(prontas.keys().next().value); }
+    const alt = d.partes.map((p) => `${p.titulo}: ${p.itens.map((x) => `${x.pos}º ${x.nome}, ${x.valor}`).join('; ') || 'ninguém ainda'}`).join('. '); return { marca, arquivo: new AttachmentBuilder(await prontas.get(marca), { name: 'ranking.png', description: cortar(alt, 1000) }) };
+  } catch (e) { console.error(`[${guild.name}] imagem do ranking: ${e.message}`); return null; }
+}
+async function resumo(ctx, guild, per, ve, titulo, tam = 5, eu = null, soTexto = false) {
+  const partes = [['msgs', 'Mensagens', tam], ['voz', 'Tempo em call', tam], ['canais', 'Onde mais se escreve', 3], ['canaisvoz', 'Onde mais se fica em call', 3]]; const t = conta.soma(guild, per);
   const e = ctx.embed(titulo, `**${plural(t.msgs, 'mensagem', 'mensagens')}** e **${tempo(t.voz)}** em call, de ${plural(t.pessoas, 'pessoa', 'pessoas')}.`);
-  for (const [tipo, nome, q] of partes) { const l = await linhasDe(ctx, guild, tipo, buscar(ctx, guild, tipo, per, ve).slice(0, q)); e.addFields({ name: nome, value: cortar(l.join('\n') || 'Ninguém ainda.', 1024) }); }
-  return { embed: e, vazio: !t.msgs && !t.voz };
+  const im = soTexto ? null : await imagemRanking(ctx, guild, { titulo: titulo.split(' · ')[0], sub: `${titulo.includes(' · ') ? `${per.titulo} · ` : ''}${plural(t.msgs, 'mensagem', 'mensagens')} · ${tempo(t.voz)} em call`, eu, partes: ['msgs', 'voz'].map((tipo) => ({ tipo, inicio: 0, lista: buscar(ctx, guild, tipo, per, ve).slice(0, 5) })) }); if (im) e.setImage('attachment://ranking.png');
+  for (const [tipo, nome, q] of partes) { if (im && IMG[tipo]) continue; const l = await linhasDe(ctx, guild, tipo, buscar(ctx, guild, tipo, per, ve).slice(0, q)); e.addFields({ name: nome, value: cortar(l.join('\n') || 'Ninguém ainda.', 1024) }); }
+  return { embed: e, vazio: !t.msgs && !t.voz, files: im ? [im.arquivo] : [], marca: im?.marca };
 }
 const menuPeriodo = (id, atual) => linha(new StringSelectMenuBuilder().setCustomId(`st:${id}`).addOptions(Object.entries(N.PERIODOS).map(([value, label]) => ({ value, label, default: value === atual }))));
 const menuDe = (id, opcoes, atual) => linha(new StringSelectMenuBuilder().setCustomId(`st:${id}`).addOptions(Object.entries(opcoes).map(([value, label]) => ({ value, label, default: value === atual }))));
 
-async function telaRanking(ctx, i, dono, tipo, nomePer, pagina = 0) {
+// Pessoas ganham o pódio; canais, emojis e jogos usam o painel comum. O texto é sempre montado, para o botão "Ver em texto".
+async function rankingPronto(ctx, i, ...a) {
+  const texto = await telaRanking(ctx, i, a, true); const c = ctx.cfg(i.guildId, 'estatisticas'); if (!c.imagemRanking) return texto; const tipo = a[1];
+  return ctx.emImagem(i, texto, { icone: { canais: 'pena', canaisvoz: 'fone', emojis: 'estrela', jogos: 'controle' }[tipo] ?? 'coroa', ...(tipo === 'geral' || IMG[tipo] ? { imagem: async () => { const r = await telaRanking(ctx, i, a, false); return r.files.length ? r : null; } } : {}) });
+}
+// Números crus dos gráficos, para o painel desenhar do jeito dele.
+const crus = new WeakMap(); const comImagem = (ctx, i, p) => ctx.emImagem(i, p, { graficos: (p.files ?? []).flatMap((f) => crus.get(f) ?? []), icone: 'medalha' });
+async function telaRanking(ctx, i, [dono, tipo, nomePer, pagina = 0], soTexto) {
   const { guild } = i; const per = N.periodo(nomePer, conta.agoraEm(guild.id).dia); const ve = veMembro(i.member); const base = `${dono}:${tipo}:${nomePer}`;
   const menus = [menuDe(`rt:${base}`, TIPOS, tipo), menuPeriodo(`rp:${base}`, nomePer)];
-  if (tipo === 'geral') { const r = await resumo(ctx, guild, per, ve, `Ranking · ${per.titulo}`); r.embed.data.description += rodape(ctx, guild); return { content: '', embeds: [r.embed], components: menus, files: [], attachments: [] }; }
+  if (tipo === 'geral') { const r = await resumo(ctx, guild, per, ve, `Ranking · ${per.titulo}`, 5, i.user.id, soTexto); r.embed.data.description += rodape(ctx, guild); return { content: '', embeds: [r.embed], components: menus, files: r.files, attachments: [] }; }
   const falta = tipo === 'jogos' && !temPresencas(ctx); const l = falta ? [] : buscar(ctx, guild, tipo, per, ve); const pags = Math.max(1, Math.ceil(l.length / 10)); const p = Math.min(Math.max(0, pagina), pags - 1);
   const txt = falta ? SEM_PRESENCAS : (await linhasDe(ctx, guild, tipo, l.slice(p * 10, p * 10 + 10), p * 10)).join('\n') || 'Nada contado neste período.';
   const eu = ['msgs', 'voz', 'convites'].includes(tipo) ? l.findIndex((x) => x.id === i.user.id) : -1;
   const minha = eu >= 0 ? `\n\nSua posição: **${eu + 1}º** de ${num(l.length)}.` : '';
-  return { content: '', embeds: [ctx.embed(`${TIPOS[tipo]} · ${per.titulo}`, `${txt}${minha}${rodape(ctx, guild)}`)], files: [], attachments: [],
+  const fatia = l.slice(p * 10, p * 10 + 10); const im = IMG[tipo] && !soTexto ? await imagemRanking(ctx, guild, { titulo: IMG[tipo][0], sub: `${per.titulo} · ${plural(l.length, 'pessoa', 'pessoas')}`, eu: i.user.id, primeira: p === 0, partes: [{ tipo, inicio: p * 10, lista: fatia, maior: l[0]?.v, titulo: p ? `${p * 10 + 1}º ao ${p * 10 + fatia.length}º` : 'Pódio' }] }) : null;
+  const emb = ctx.embed(`${TIPOS[tipo]} · ${per.titulo}`, `${im ? '' : txt}${im ? minha.trim() : minha}${rodape(ctx, guild)}`.trim()); if (im) emb.setImage('attachment://ranking.png');
+  return { content: '', embeds: [emb], files: im ? [im.arquivo] : [], attachments: [],
     components: [...menus, linha(botao(`rg:${base}:${p - 1}:a`, '◀', ButtonStyle.Secondary, p === 0), botao(`rn:${base}`, `Página ${p + 1} de ${pags}`, ButtonStyle.Secondary, true), botao(`rg:${base}:${p + 1}:d`, '▶', ButtonStyle.Secondary, p >= pags - 1), ...(eu >= 0 ? [botao(`rg:${base}:${Math.floor(eu / 10)}:m`, 'Onde estou', ButtonStyle.Primary, Math.floor(eu / 10) === p)] : []))] };
 }
 
-const png = (paineis, rotulos) => new AttachmentBuilder(desenhar(paineis, rotulos), { name: 'grafico.png', description: `Gráfico: ${paineis.map((p) => p.titulo).join(' e ')}` });
+const png = (paineis, rotulos) => { const a = new AttachmentBuilder(desenhar(paineis, rotulos), { name: 'grafico.png', description: `Gráfico: ${paineis.map((p) => p.titulo).join(' e ')}` }); crus.set(a, paineis.map((p) => ({ ...p, rotulos }))); return a; };
 const doisPaineis = (s, por) => [{ titulo: `Mensagens por ${por}`, valores: s.msgs, cor: 'mensagens' }, { titulo: `Horas em call por ${por}`, valores: s.voz, cor: 'voz', inteiro: false }];
 const paraGrafico = (nome, hoje) => (['hoje', 'ontem'].includes(nome) ? N.periodo('d7', hoje) : N.periodo(nome, hoje)); // um dia só viraria uma barra
 const CURTOS = ['hoje', 'd7', 'd30', 'sempre'];
@@ -193,6 +222,17 @@ function lerNiveis(txt, guild) {
   }).sort((a, b) => a.min - b.min);
   if (!l.length) throw new Error('Escreva pelo menos um nível, como: 10h Novato'); if (l.length > 15) throw new Error('São no máximo 15 níveis.'); if (new Set(l.map((x) => x.min)).size < l.length || new Set(l.map((x) => x.cargo?.id ?? x.nome.toLowerCase())).size < l.length) throw new Error('Há número ou cargo repetido na lista.'); return l;
 }
+// Devolve o texto do problema, ou null. Confere tudo antes de criar qualquer coisa.
+function cargoRuim(ctx, i, lista, regras) {
+  const { guild } = i;
+  for (const x of lista) if (x.cargo) { const p = x.cargo.id === ctx.cfg(guild.id, 'geral').cargoQuarentena ? 'esse cargo é da quarentena' : problemaCargoSimples(x.cargo, guild, ctx.verif(guild.id), i.member) ?? (regras.some((q) => q.cargo === x.cargo.id) ? 'esse cargo já tem uma regra' : null); if (p) return `Não dá para usar ${x.cargo}: ${p}. Nada foi criado.`; }
+  return null;
+}
+async function criarNiveis(ctx, i, lista, { nivel, dias, acumular }) {
+  const { guild } = i; const criados = []; for (const x of [...lista].reverse()) if (!x.cargo) { x.cargo = await guild.roles.create({ name: x.nome, permissions: [], ...(x.cor ? { colors: { primaryColor: x.cor } } : {}), reason: `Nível de atividade criado por ${i.user.tag}` }); criados.push(x.cargo); } // do maior para o menor: cada cargo novo nasce embaixo
+  const grupo = `${i.id}${nivel}`; const ids = ctx.db.transacao(() => lista.map((x) => { const regra = JSON.stringify({ nivel, min: x.min, dias, acumular, grupo }); return { id: Number(ctx.db.run('INSERT INTO estatisticas_cargos (guild, cargo, regra, autor) VALUES (?, ?, ?, ?)', guild.id, x.cargo.id, regra, i.user.id).lastInsertRowid), cargo: x.cargo.id, regra }; }));
+  let n = 0; for (const x of ids) n += (await aplicarRegra(ctx, guild, x)).deu.length; return { criados, n };
+}
 async function merecem(ctx, guild, r) {
   if (r.nivel) return merecemNivel(ctx, guild, r);
   const hoje = conta.agoraEm(guild.id).dia; const per = { de: r.dias ? hoje - r.dias + 1 : 0, ate: hoje }; const ms = new Map(conta.ranking(guild, per, 'msgs', 'usuario').map((l) => [l.id, l.v])); const vz = new Map(conta.ranking(guild, per, 'voz', 'usuario').map((l) => [l.id, l.v]));
@@ -205,8 +245,13 @@ async function merecem(ctx, guild, r) {
   if (r.top) { const l = [...(r.topDe === 'voz' ? vz : ms).keys()].filter((id) => guild.members.cache.has(id) && bate(id)); return new Set(l.slice(0, r.top)); }
   return new Set([...new Set([...ms.keys(), ...vz.keys()])].filter(bate));
 }
+const avisados = new Set();
 async function aplicarRegra(ctx, guild, x) {
   const r = JSON.parse(x.regra); const cargo = guild.roles.cache.get(x.cargo); if (!cargo?.editable) return { deu: [], tirou: 0, erro: cargo ? 'o cargo está acima do meu' : 'o cargo foi apagado' };
+  // O cargo pode ter ganhado poder depois que a regra foi criada: confere a cada entrega.
+  const perigo = problemaCargoSimples(cargo, guild, ctx.verif(guild.id), { id: guild.ownerId });
+  if (perigo) { if (!avisados.has(x.id)) { avisados.add(x.id); await ctx.alertar(guild, 'Cargo por atividade parado', `${cargo}: ${perigo}. Parei de entregar. Tire as permissões do cargo ou apague a regra ${x.id} em \`/cargo-atividade remover\`.`); } return { deu: [], tirou: 0 }; }
+  avisados.delete(x.id);
   if (r.top) { const l = conta.ranking(guild, { de: r.dias ? conta.agoraEm(guild.id).dia - r.dias + 1 : 0, ate: conta.agoraEm(guild.id).dia }, r.topDe === 'voz' ? 'voz' : 'msgs', 'usuario'); await guild.members.fetch({ user: l.slice(0, 100).map((q) => q.id) }).catch(() => {}); }
   const ok = await merecem(ctx, guild, r); if (!ok) return { deu: [], tirou: 0, espera: true };
   const fora = ctx.cfg(guild.id, 'estatisticas').cargosIgnorados; const deu = []; let tirou = 0; let vezes = 0; const LIMITE = 40; // por passada, para não travar o limite de pedidos do Discord
@@ -222,7 +267,9 @@ async function aplicarRegra(ctx, guild, x) {
     if (m?.roles.cache.has(cargo.id)) { vezes++; if (!await m.roles.remove(cargo, 'Deixou de atingir a atividade').then(() => true, () => false)) continue; tirou++; } ctx.db.run('DELETE FROM estatisticas_ganhos WHERE regra = ? AND usuario = ?', x.id, id);
   }
   const canal = guild.channels.cache.get(ctx.cfg(guild.id, 'estatisticas').canalCargos);
-  if (deu.length && canal?.isTextBased() && !r.inverso) await canal.send({ embeds: [ctx.embed('Cargo por atividade', `${cortar(deu.map((id) => `<@${id}>`).join(' '), 3000)}\nganhou ${cargo}`.replace('\nganhou', deu.length > 1 ? '\nganharam' : '\nganhou'), 'ok')], allowedMentions: { parse: [] } }).catch(() => {});
+  // Pouca gente subindo: cada um ganha o seu cartão. Muita: só o texto, para não encher o canal.
+  const cartoes = []; if (deu.length <= 3 && canal?.isTextBased() && !r.inverso && ctx.cfg(guild.id, 'geral').imagens && canal.permissionsFor(guild.members.me)?.has(P.AttachFiles)) for (const id of deu) { const m = guild.members.cache.get(id); const cor = cargo.colors?.primaryColor || cargo.color || 0xffcc5c; const png = m && await cartaoDe(m, { titulo: 'Novo nível!', linha: cargo.name, cor: [cor >> 16, (cor >> 8) & 255, cor & 255], fundo: null }).catch((e) => { console.error(`[${guild.name}] cartão de nível: ${e.message}`); return null; }); if (png) cartoes.push(new AttachmentBuilder(png, { name: `nivel-${id}.png`, description: `${m.displayName} ganhou o cargo ${cargo.name}` })); }
+  if (deu.length && canal?.isTextBased() && !r.inverso) await canal.send({ files: cartoes, embeds: [ctx.embed('Cargo por atividade', `${cortar(deu.map((id) => `<@${id}>`).join(' '), 3000)}\nganhou ${cargo}`.replace('\nganhou', deu.length > 1 ? '\nganharam' : '\nganhou'), 'ok')], allowedMentions: { parse: [] } }).catch(() => {});
   return { deu, tirou, total: ok.size };
 }
 
@@ -235,15 +282,15 @@ async function publicar(ctx, guild) {
     if (!c[chave]) continue; const per = N.fechado(tipo, dia); if (dia - per.ate > 2) continue; // atrasado demais: espera o próximo
     if ((ctx.db.get('SELECT ate FROM estatisticas_posts WHERE guild = ? AND tipo = ?', guild.id, tipo)?.ate ?? 0) >= per.ate) continue;
     ctx.db.run('INSERT INTO estatisticas_posts VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET ate = excluded.ate', guild.id, tipo, per.ate);
-    const r = await resumo(ctx, guild, per, vePublico(ctx, guild), per.titulo, 10); if (!r.vazio) await canal.send({ embeds: [r.embed], allowedMentions: { parse: [] } }).catch((e) => console.error(`[${guild.name}] ranking: ${e.message}`));
+    const r = await resumo(ctx, guild, per, vePublico(ctx, guild), per.titulo, 10); if (!r.vazio) await canal.send({ embeds: [r.embed], files: r.files, allowedMentions: { parse: [] } }).catch((e) => console.error(`[${guild.name}] ranking: ${e.message}`));
   }
 }
-async function telaPainel(ctx, guild, nomePer) { const per = N.periodo(nomePer, conta.agoraEm(guild.id).dia); const r = await resumo(ctx, guild, per, vePublico(ctx, guild), `Ranking · ${per.titulo}`, 10); r.embed.data.description += '\n-# Atualiza sozinho a cada 10 minutos.'; return r.embed; }
+async function telaPainel(ctx, guild, nomePer) { const per = N.periodo(nomePer, conta.agoraEm(guild.id).dia); const r = await resumo(ctx, guild, per, vePublico(ctx, guild), `Ranking · ${per.titulo}`, 10); r.embed.data.description += '\n-# Atualiza sozinho a cada 10 minutos.'; return r; }
 async function atualizarPaineis(ctx) {
   for (const p of ctx.db.all('SELECT * FROM estatisticas_paineis')) {
     const guild = ctx.client.guilds.cache.get(p.guild); if (!guild?.available) continue; const canal = guild.channels.cache.get(p.canal); if (!canal) { ctx.db.run('DELETE FROM estatisticas_paineis WHERE mensagem = ?', p.mensagem); continue; }
-    const e = await telaPainel(ctx, guild, p.periodo); const { timestamp, ...resto } = e.data; const h = createHash('sha1').update(JSON.stringify(resto)).digest('hex'); if (h === p.ultimo) continue;
-    try { await canal.messages.edit(p.mensagem, { embeds: [e] }); ctx.db.run('UPDATE estatisticas_paineis SET ultimo = ? WHERE mensagem = ?', h, p.mensagem); } catch (x) { if (x.code === 10008) ctx.db.run('DELETE FROM estatisticas_paineis WHERE mensagem = ?', p.mensagem); else console.error(`[${guild.name}] painel: ${x.message}`); }
+    const r = await telaPainel(ctx, guild, p.periodo); const e = r.embed; const { timestamp, ...resto } = e.data; const h = createHash('sha1').update(JSON.stringify([resto, r.marca])).digest('hex'); if (h === p.ultimo) continue;
+    try { await canal.messages.edit(p.mensagem, { embeds: [e], files: r.files, attachments: [] }); ctx.db.run('UPDATE estatisticas_paineis SET ultimo = ? WHERE mensagem = ?', h, p.mensagem); } catch (x) { if (x.code === 10008) ctx.db.run('DELETE FROM estatisticas_paineis WHERE mensagem = ?', p.mensagem); else console.error(`[${guild.name}] painel: ${x.message}`); }
   }
 }
 
@@ -299,7 +346,7 @@ const ativo = (ctx, gid) => { if (!ctx.cfg(gid, 'estatisticas').ativo) throw new
 
 module.exports = {
   nome: 'estatisticas', titulo: 'Estatísticas', prefixo: 'st', descricao: 'Rankings de mensagens e de tempo em call, gráficos, contadores e cargos por atividade.',
-  padrao: { ativo: true, fuso: 'America/Sao_Paulo', contaMudo: true, contaSurdo: true, contaSozinho: true, contaAfk: false, esperaMsg: 0, canaisIgnorados: [], cargosIgnorados: [], canalPosts: null, horaPost: 9, postDiario: false, postSemanal: true, postMensal: true, postAnual: true, canalCargos: null, cargosAtivos: null },
+  padrao: { ativo: true, fuso: 'America/Sao_Paulo', contaMudo: true, contaSurdo: true, contaSozinho: true, contaAfk: false, esperaMsg: 0, imagemRanking: true, cenaRanking: 'telhados-gato', canaisIgnorados: [], cargosIgnorados: [], canalPosts: null, horaPost: 9, postDiario: false, postSemanal: true, postMensal: true, postAnual: true, canalCargos: null, cargosAtivos: null },
   campos: [
     { chave: 'ativo', nome: 'Contar estatísticas', tipo: 'bool', dica: 'Guarda só números, nunca o texto das mensagens.' },
     { chave: 'fuso', nome: 'Fuso horário', tipo: 'opcao', dica: 'Decide quando começa o dia.', opcoes: [['America/Sao_Paulo', 'Brasília'], ['America/Manaus', 'Manaus'], ['America/Rio_Branco', 'Rio Branco'], ['America/Noronha', 'Fernando de Noronha'], ['Europe/Lisbon', 'Lisboa'], ['Atlantic/Azores', 'Açores'], ['Africa/Luanda', 'Luanda'], ['Africa/Maputo', 'Maputo'], ['America/New_York', 'Nova York'], ['UTC', 'UTC']] },
@@ -310,6 +357,7 @@ module.exports = {
     { chave: 'esperaMsg', nome: 'Espera entre mensagens contadas', tipo: 'numero', min: 0, max: 300, unidade: 's', dica: 'Mensagens mais rápidas que isso não contam. 0 conta todas.' },
     { chave: 'canaisIgnorados', nome: 'Canais fora da conta', tipo: 'canais', canalTipos: [...TEXTO, C.GuildForum, C.GuildCategory], dica: 'Uma categoria vale por todos os canais dela.' },
     { chave: 'cargosIgnorados', nome: 'Cargos fora da conta', tipo: 'cargos' },
+    { chave: 'imagemRanking', nome: 'Ranking em imagem', tipo: 'bool', dica: 'Pódio com a foto das pessoas. Desligado, volta a ser só texto.' }, { chave: 'cenaRanking', nome: 'Fundo do ranking', tipo: 'opcao', opcoes: Object.entries(CENAS) },
     { chave: 'canalPosts', nome: 'Canal do ranking automático', tipo: 'canal' },
     { chave: 'horaPost', nome: 'Hora de publicar', tipo: 'numero', min: 0, max: 23, unidade: 'h' },
     { chave: 'postDiario', nome: 'Publicar todo dia', tipo: 'bool' }, { chave: 'postSemanal', nome: 'Publicar toda segunda', tipo: 'bool' }, { chave: 'postMensal', nome: 'Publicar todo dia 1º', tipo: 'bool' }, { chave: 'postAnual', nome: 'Publicar todo 1º de janeiro', tipo: 'bool' },
@@ -318,16 +366,16 @@ module.exports = {
   esquema: N.ESQUEMA,
   comandos: [
     { dados: cmd('ranking', 'Quem mais escreve e fica em call, e os canais mais usados').addStringOption((o) => o.setName('tipo').setDescription('O que ver. Sem escolher: resumo').addChoices(...Object.entries(TIPOS).map(([value, name]) => ({ name, value })))).addStringOption(comPeriodo), permissao: 'todos', publico: true,
-      async executar(i, ctx) { ativo(ctx, i.guildId); return i.editReply(await telaRanking(ctx, i, i.user.id, i.options.getString('tipo') ?? 'geral', optPer(i))); } },
+      async executar(i, ctx) { ativo(ctx, i.guildId); return i.editReply(await rankingPronto(ctx, i, i.user.id, i.options.getString('tipo') ?? 'geral', optPer(i))); } },
     { dados: cmd('stats', 'Números e gráficos de uma pessoa, de um canal ou do servidor')
       .addSubcommand((s) => s.setName('membro').setDescription('Mensagens, tempo em call e posição de alguém').addUserOption((o) => o.setName('pessoa').setDescription('Sem escolher: você')).addStringOption(comPeriodo))
       .addSubcommand((s) => s.setName('canal').setDescription('Movimento de um canal e quem mais usa').addChannelOption((o) => o.setName('canal').setDescription('Sem escolher: este canal').addChannelTypes(...TEXTO, C.GuildForum)).addStringOption(comPeriodo))
       .addSubcommand((s) => s.setName('servidor').setDescription('Movimento do servidor, horários e membros').addStringOption((o) => o.setName('ver').setDescription('O que mostrar').addChoices(...Object.entries(VISTAS).map(([value, name]) => ({ name, value })))).addStringOption(comPeriodo)), permissao: 'todos', publico: true,
       async executar(i, ctx) {
         ativo(ctx, i.guildId); const s = i.options.getSubcommand(); const p = optPer(i, 'd30');
-        if (s === 'servidor') return i.editReply(await telaServidor(ctx, i, i.user.id, i.options.getString('ver') ?? 'geral', p));
-        if (s === 'canal') return i.editReply(await telaCanal(ctx, i, i.user.id, (i.options.getChannel('canal') ?? (i.channel.isThread() ? i.channel.parent : i.channel)).id, p));
-        const u = i.options.getUser('pessoa') ?? i.user; if (u.bot) return i.editReply('Bots não entram na conta.'); return i.editReply(await telaMembro(ctx, i, i.user.id, u.id, p));
+        if (s === 'servidor') return i.editReply(await comImagem(ctx, i, await telaServidor(ctx, i, i.user.id, i.options.getString('ver') ?? 'geral', p)));
+        if (s === 'canal') return i.editReply(await comImagem(ctx, i, await telaCanal(ctx, i, i.user.id, (i.options.getChannel('canal') ?? (i.channel.isThread() ? i.channel.parent : i.channel)).id, p)));
+        const u = i.options.getUser('pessoa') ?? i.user; if (u.bot) return i.editReply('Bots não entram na conta.'); return i.editReply(await comImagem(ctx, i, await telaMembro(ctx, i, i.user.id, u.id, p)));
       } },
     { dados: cmd('privacidade', 'Escolhe se você entra nas estatísticas deste servidor'), permissao: 'todos',
       executar: (i, ctx) => i.editReply(telaPrivacidade(ctx, i)) },
@@ -355,23 +403,32 @@ module.exports = {
         .addBooleanOption((o) => o.setName('inativos').setDescription('Ao contrário: dá o cargo a quem NÃO atingiu')).addBooleanOption((o) => o.setName('permanente').setDescription('Quem ganhar fica com o cargo para sempre')))
       .addSubcommand((s) => s.setName('niveis').setDescription('Vários cargos em sequência, como 10h Novato, 50h Viciado').addStringOption((o) => o.setName('niveis').setDescription('Número e cargo, separados por vírgula. Cargo que não existe é criado').setRequired(true).setMaxLength(1500))
         .addStringOption((o) => o.setName('contar').setDescription('O que conta. Sem escolher: horas em call').addChoices({ name: 'horas em call', value: 'voz' }, { name: 'mensagens', value: 'msgs' }, { name: 'dias no servidor', value: 'servidor' })).addIntegerOption((o) => o.setName('dias').setDescription('Só os últimos tantos dias. Sem escolher: desde sempre').setMinValue(1).setMaxValue(365)).addBooleanOption((o) => o.setName('acumular').setDescription('Ficar também com os cargos dos níveis anteriores. Sem escolher: só o maior')))
-      .addSubcommand((s) => s.setName('lista').setDescription('Mostra as regras')).addSubcommand((s) => s.setName('remover').setDescription('Apaga uma regra').addIntegerOption((o) => o.setName('numero').setDescription('Número que aparece na lista').setRequired(true)).addBooleanOption((o) => o.setName('tirar-cargo').setDescription('Tira também o cargo de quem recebeu do bot'))), permissao: 'admin',
+      .addSubcommand((s) => s.setName('pronto').setDescription('Cria cargos de nível prontos, com cor e insígnia').addStringOption((o) => o.setName('estilo').setDescription('Nomes e desenhos dos cargos').setRequired(true).addChoices(...Object.entries(NIVEIS_PRONTOS).map(([value, x]) => ({ name: x.nome, value }))))
+        .addStringOption((o) => o.setName('contar').setDescription('Sem escolher: os dois').addChoices({ name: 'mensagens e tempo em call', value: 'ambos' }, { name: 'só mensagens', value: 'msgs' }, { name: 'só tempo em call', value: 'voz' })).addBooleanOption((o) => o.setName('acumular').setDescription('Ficar também com os cargos dos níveis anteriores. Sem escolher: só o maior')))
+      .addSubcommand((s) => s.setName('lista').setDescription('Mostra as regras')).addSubcommand((s) => s.setName('remover').setDescription('Apaga uma regra').addIntegerOption((o) => o.setName('numero').setDescription('Número que aparece na lista').setRequired(true)).addBooleanOption((o) => o.setName('tirar-cargo').setDescription('Tira também o cargo de quem recebeu do bot')).addBooleanOption((o) => o.setName('grupo').setDescription('Apaga também os outros níveis criados junto com esse'))), permissao: 'admin',
       async executar(i, ctx) {
         const s = i.options.getSubcommand(); const { guild } = i; const l = ctx.db.all('SELECT * FROM estatisticas_cargos WHERE guild = ? ORDER BY id', guild.id);
-        if (s === 'lista') return i.editReply({ embeds: [ctx.embed('Cargos por atividade', l.map((x) => { const r = JSON.parse(x.regra); return `**${x.id}.** <@&${x.cargo}> para ${textoRegra(r)}${r.permanente ? ' (permanente)' : ''} · ${plural(ctx.db.get('SELECT COUNT(*) AS n FROM estatisticas_ganhos WHERE regra = ?', x.id).n, 'pessoa recebeu', 'pessoas receberam')}`; }).join('\n') || 'Nenhuma regra ainda. Crie com `/cargo-atividade criar`.')] });
+        if (s === 'lista') return i.editReply(await ctx.emImagem(i, { embeds: [ctx.embed('Cargos por atividade', l.map((x) => { const r = JSON.parse(x.regra); return `**${x.id}.** <@&${x.cargo}> para ${textoRegra(r)}${r.permanente ? ' (permanente)' : ''} · ${plural(ctx.db.get('SELECT COUNT(*) AS n FROM estatisticas_ganhos WHERE regra = ?', x.id).n, 'pessoa recebeu', 'pessoas receberam')}`; }).join('\n') || 'Nenhuma regra ainda. Para 12 cargos prontos, use `/cargo-atividade pronto`.')] }, { icone: 'medalha' }));
         if (s === 'remover') {
           const x = l.find((q) => q.id === i.options.getInteger('numero')); if (!x) return i.editReply('Não achei essa regra. Veja o número em `/cargo-atividade lista`.'); let n = 0; let falhou = 0;
-          if (i.options.getBoolean('tirar-cargo')) for (const { usuario } of ctx.db.all('SELECT usuario FROM estatisticas_ganhos WHERE regra = ?', x.id)) { const m = await guild.members.fetch(usuario).catch(() => null); if (m?.roles.cache.has(x.cargo)) { if (await m.roles.remove(x.cargo, 'Regra apagada').then(() => true, () => false)) n++; else falhou++; } }
-          ctx.db.run('DELETE FROM estatisticas_ganhos WHERE regra = ?', x.id); ctx.db.run('DELETE FROM estatisticas_cargos WHERE id = ?', x.id); return i.editReply(`Regra apagada.${n ? ` Tirei o cargo de ${plural(n, 'pessoa', 'pessoas')}.` : ''}${falhou ? ` Não consegui tirar de ${falhou}.` : ''}`);
+          const { grupo } = JSON.parse(x.regra); const fora = i.options.getBoolean('grupo') && grupo ? l.filter((q) => JSON.parse(q.regra).grupo === grupo) : [x];
+          if (i.options.getBoolean('tirar-cargo')) for (const q of fora) for (const { usuario } of ctx.db.all('SELECT usuario FROM estatisticas_ganhos WHERE regra = ?', q.id)) { const m = await guild.members.fetch(usuario).catch(() => null); if (m?.roles.cache.has(q.cargo)) { if (await m.roles.remove(q.cargo, 'Regra apagada').then(() => true, () => false)) n++; else falhou++; } }
+          ctx.db.transacao(() => { for (const q of fora) { ctx.db.run('DELETE FROM estatisticas_ganhos WHERE regra = ?', q.id); ctx.db.run('DELETE FROM estatisticas_cargos WHERE id = ?', q.id); } }); return i.editReply(`${fora.length > 1 ? `${fora.length} regras apagadas.` : 'Regra apagada.'}${n ? ` Tirei o cargo de ${plural(n, 'pessoa', 'pessoas')}.` : ''}${falhou ? ` Não consegui tirar de ${falhou}.` : ''}`);
         }
         ativo(ctx, guild.id);
+        if (s === 'pronto') {
+          const e = NIVEIS_PRONTOS[i.options.getString('estilo')]; const contar = i.options.getString('contar') ?? 'ambos'; const acumular = Boolean(i.options.getBoolean('acumular')); const tipos = contar === 'ambos' ? ['msgs', 'voz'] : [contar];
+          const grupos = tipos.map((t) => [t, e[t].map((x) => ({ ...x, cargo: guild.roles.cache.find((c) => c.name.toLowerCase() === x.nome.toLowerCase()) }))]); const todos = grupos.flatMap(([, x]) => x);
+          if (l.length + todos.length > 40) return i.editReply('O limite é de 40 regras. Apague alguma antes.'); const p = cargoRuim(ctx, i, todos, l); if (p) return i.editReply({ content: p, allowedMentions: { parse: [] } });
+          let novos = 0; let n = 0; for (const [nivel, x] of grupos) { const r = await criarNiveis(ctx, i, x, { nivel, dias: 0, acumular }); novos += r.criados.length; n += r.n; } const semInsignia = todos.filter((x) => ctx.insigniaPronta?.(guild.id, x.cargo.id, x.arte) !== true).length;
+          const parte = ([t, x]) => `**${t === 'voz' ? 'Por tempo em call' : 'Por mensagens'}**\n${x.map((q) => `${q.cargo} · ${UNID[t](q.min)}`).join('\n')}`; const texto = grupos.map(parte).join('\n\n'); await ctx.log(guild, 'Níveis de atividade criados', `${texto}\n**Por:** <@${i.user.id}>`);
+          return i.editReply({ embeds: [ctx.embed(`Níveis criados: ${e.nome}`, `${texto}\n\n${acumular ? 'Quem sobe de nível fica com os cargos anteriores.' : 'Quem sobe de nível troca o cargo anterior pelo novo.'}${tipos.length > 1 ? ' Mensagens e call contam separado: dá para ter um cargo de cada.' : ''}\nCriei ${plural(novos, 'cargo', 'cargos')}, sem nenhuma permissão.${semInsignia < todos.length ? ' Cada um já tem insígnia no `/perfil`.' : ''}\n${n ? `Já entreguei ${plural(n, 'cargo', 'cargos')}.` : 'Ninguém chegou ao primeiro nível ainda.'} Confiro de novo a cada 15 minutos.\n-# Para desfazer: \`/cargo-atividade remover\` com \`grupo\`.`, 'ok')] });
+        }
         if (s === 'niveis') {
           const lista = lerNiveis(i.options.getString('niveis'), guild); const nivel = i.options.getString('contar') ?? 'voz'; const dias = nivel === 'servidor' ? 0 : i.options.getInteger('dias') ?? 0; const acumular = Boolean(i.options.getBoolean('acumular'));
           if (l.length + lista.length > 40) return i.editReply('O limite é de 40 regras. Apague alguma antes.');
-          for (const x of lista) if (x.cargo) { const p = x.cargo.id === ctx.cfg(guild.id, 'geral').cargoQuarentena ? 'esse cargo é da quarentena' : problemaCargoSimples(x.cargo, guild, ctx.verif(guild.id), i.member) ?? (l.some((q) => q.cargo === x.cargo.id) ? 'esse cargo já tem uma regra' : null); if (p) return i.editReply({ content: `Não dá para usar ${x.cargo}: ${p}. Nada foi criado.`, allowedMentions: { parse: [] } }); }
-          const criados = []; for (const x of [...lista].reverse()) if (!x.cargo) { x.cargo = await guild.roles.create({ name: x.nome, permissions: [], reason: `Nível de atividade criado por ${i.user.tag}` }); criados.push(x.cargo); } // do maior para o menor: cada cargo novo nasce embaixo
-          const grupo = `${i.id}`; const ids = ctx.db.transacao(() => lista.map((x) => ({ x, regra: JSON.stringify({ nivel, min: x.min, dias, acumular, grupo }) })).map(({ x, regra }) => ({ id: Number(ctx.db.run('INSERT INTO estatisticas_cargos (guild, cargo, regra, autor) VALUES (?, ?, ?, ?)', guild.id, x.cargo.id, regra, i.user.id).lastInsertRowid), cargo: x.cargo.id, regra })));
-          let n = 0; for (const x of ids) n += (await aplicarRegra(ctx, guild, x)).deu.length; const texto = lista.map((x) => `${x.cargo} · ${UNID[nivel](x.min)}`).join('\n'); await ctx.log(guild, 'Níveis de atividade criados', `${texto}\n**Por:** <@${i.user.id}>`);
+          const p = cargoRuim(ctx, i, lista, l); if (p) return i.editReply({ content: p, allowedMentions: { parse: [] } });
+          const { criados, n } = await criarNiveis(ctx, i, lista, { nivel, dias, acumular }); const texto = lista.map((x) => `${x.cargo} · ${UNID[nivel](x.min)}`).join('\n'); await ctx.log(guild, 'Níveis de atividade criados', `${texto}\n**Por:** <@${i.user.id}>`);
           return i.editReply({ content: '', embeds: [ctx.embed('Níveis criados', `${texto}\n\n${acumular ? 'Quem sobe de nível fica com os cargos anteriores.' : 'Quem sobe de nível troca o cargo anterior pelo novo.'}${dias ? ` Conta só os últimos ${plural(dias, 'dia', 'dias')}, então dá para cair de nível.` : ''}${criados.length ? `\nCriei ${plural(criados.length, 'cargo', 'cargos')}. Mude a cor e a ordem nas configurações do servidor.` : ''}\nDei cargos a ${plural(n, 'pessoa', 'pessoas')} agora. Confiro de novo a cada 15 minutos.`, 'ok')] });
         }
         const cargo = i.options.getRole('cargo'); const o = i.options; const r = { msgs: o.getInteger('mensagens'), horas: o.getNumber('horas'), dias: o.getInteger('dias') ?? 7, juntar: o.getString('juntar') ?? 'e', top: o.getInteger('top'), topDe: o.getString('top-de') ?? 'msgs', inverso: Boolean(o.getBoolean('inativos')), permanente: Boolean(o.getBoolean('permanente')) };
@@ -402,7 +459,7 @@ module.exports = {
         }
         if (s === 'painel') {
           const canal = i.options.getChannel('canal') ?? i.channel; if (!canal.isTextBased() || canal.isThread() || !canal.permissionsFor(guild.members.me)?.has([P.ViewChannel, P.SendMessages, P.EmbedLinks])) return i.editReply('Não consigo publicar nesse canal.'); if (ctx.db.get('SELECT COUNT(*) AS n FROM estatisticas_paineis WHERE guild = ?', guild.id).n >= 10) return i.editReply('O limite é de 10 painéis. Apague a mensagem de um antigo.');
-          const p = optPer(i); const m = await canal.send({ embeds: [await telaPainel(ctx, guild, p)], allowedMentions: { parse: [] } }); ctx.db.run('INSERT INTO estatisticas_paineis VALUES (?, ?, ?, ?, ?)', m.id, guild.id, canal.id, p, ''); return i.editReply(`Painel publicado em ${canal}. Para tirar, apague a mensagem.`);
+          const p = optPer(i); const r = await telaPainel(ctx, guild, p); const m = await canal.send({ embeds: [r.embed], files: r.files, allowedMentions: { parse: [] } }); ctx.db.run('INSERT INTO estatisticas_paineis VALUES (?, ?, ?, ?, ?)', m.id, guild.id, canal.id, p, ''); return i.editReply(`Painel publicado em ${canal}. Para tirar, apague a mensagem.`);
         }
         const and = andamento(ctx, guild.id); const falta = ctx.db.get('SELECT 1 AS x FROM estatisticas_importar WHERE guild = ? AND feito = 0', guild.id);
         if (and) { if (falta) importar(ctx); return i.editReply({ embeds: [ctx.embed(falta ? 'Contando mensagens antigas' : 'Mensagens antigas já contadas', `${and}${falta ? '\n\nUse o comando de novo para ver o andamento.' : ''}`)] }); }
@@ -419,9 +476,9 @@ module.exports = {
     if (acao === 'zn') return i.update({ content: 'Nada foi apagado.', embeds: [], components: [] });
     if (acao === 'zs') { if (i.user.id !== i.guild.ownerId) return i.reply({ content: 'Só o dono do servidor pode usar isso.', flags: 64 }); conta.acertarVoz(i.guild); if (a === 'tudo') { conta.zerar(i.guildId); conta.acertarVoz(i.guild); } else conta.esquecer(i.guildId, a); await ctx.log(i.guild, 'Estatísticas apagadas', `${a === 'tudo' ? 'Todas' : `<@${a}>`}\n**Por:** <@${i.user.id}>`, 'aviso'); return i.update({ content: 'Pronto, apagado.', embeds: [], components: [] }); }
     ativo(ctx, i.guildId); await i.deferUpdate();
-    if (acao === 'rt') return i.editReply(await telaRanking(ctx, i, dono, v, b)); if (acao === 'rp') return i.editReply(await telaRanking(ctx, i, dono, a, v)); if (acao === 'rg') return i.editReply(await telaRanking(ctx, i, dono, a, b, Number(c)));
-    if (acao === 'um') return i.editReply(await telaMembro(ctx, i, dono, a, v)); if (acao === 'ca') return i.editReply(await telaCanal(ctx, i, dono, a, v));
-    if (acao === 'sv') return i.editReply(await telaServidor(ctx, i, dono, v, b)); if (acao === 'sp') return i.editReply(await telaServidor(ctx, i, dono, a, v));
+    if (acao === 'rt') return i.editReply(await rankingPronto(ctx, i, dono, v, b)); if (acao === 'rp') return i.editReply(await rankingPronto(ctx, i, dono, a, v)); if (acao === 'rg') return i.editReply(await rankingPronto(ctx, i, dono, a, b, Number(c)));
+    if (acao === 'um') return i.editReply(await comImagem(ctx, i, await telaMembro(ctx, i, dono, a, v))); if (acao === 'ca') return i.editReply(await comImagem(ctx, i, await telaCanal(ctx, i, dono, a, v)));
+    if (acao === 'sv') return i.editReply(await comImagem(ctx, i, await telaServidor(ctx, i, dono, v, b))); if (acao === 'sp') return i.editReply(await comImagem(ctx, i, await telaServidor(ctx, i, dono, a, v)));
   },
   eventos: {
     messageCreate: (ctx, m) => conta.mensagem(m),
@@ -441,7 +498,20 @@ module.exports = {
   ],
   aoInstalar: 'conta mensagens e tempo em call para o `/ranking` e o `/stats`. Guarda só números, e cada pessoa pode sair com `/privacidade`.',
   preparar(ctx) {
+    ctx.painelRanking = async (guild, canal) => { const p = 'd7'; const r = await telaPainel(ctx, guild, p); const m = await canal.send({ embeds: [r.embed], files: r.files, allowedMentions: { parse: [] } }); ctx.db.run('INSERT INTO estatisticas_paineis VALUES (?, ?, ?, ?, ?)', m.id, guild.id, canal.id, p, ''); };
+    // Para o /montar-servidor. Já existe alguma regra: não mexe.
+    ctx.niveisProntos = async (i, estilo, completar = false) => { // completar: a vez anterior parou no meio, então só preenche o tipo que ficou sem regra
+      const { guild } = i; const e = NIVEIS_PRONTOS[estilo]; if (!completar && ctx.db.get('SELECT 1 AS x FROM estatisticas_cargos WHERE guild = ?', guild.id)) return false;
+      const grupos = ['msgs', 'voz'].filter((t) => !completar || !ctx.db.get('SELECT 1 AS x FROM estatisticas_cargos WHERE guild = ? AND json_extract(regra, \'$.nivel\') = ?', guild.id, t)).map((t) => [t, e[t].map((x) => ({ ...x, cargo: guild.roles.cache.find((c) => c.name.toLowerCase() === x.nome.toLowerCase()) }))]); const p = cargoRuim(ctx, i, grupos.flatMap(([, x]) => x), []); if (p) throw new Error(p);
+      for (const [nivel, x] of grupos) { await criarNiveis(ctx, i, x, { nivel, dias: 0, acumular: false }); for (const q of x) ctx.insigniaPronta?.(guild.id, q.cargo.id, q.arte); } return true;
+    };
     conta = criar(ctx); parando = false; importando = null; convites.clear(); chegou.clear(); cheios.clear();
+    // Números de uma pessoa para o cartão do /perfil. null: desligado ou a pessoa pediu para sair.
+    ctx.numerosDe = (guild, uid, dias = 14) => {
+      if (!ctx.cfg(guild.id, 'estatisticas').ativo || conta.ehPrivado(guild.id, uid)) return null; const { dia: hoje } = conta.agoraEm(guild.id); const sempre = N.periodo('sempre', hoje); // o ranking já traz o total de cada um: não precisa somar de novo
+      const em = (m) => { const l = conta.ranking(guild, sempre, m, 'usuario'); const k = l.findIndex((x) => x.id === uid); return { v: l[k]?.v ?? 0, pos: k + 1 }; }; const [a, b] = [em('msgs'), em('voz')]; const s = conta.serie(guild, { de: hoje - dias + 1, ate: hoje }, { usuario: uid });
+      return { msgs: a.v, voz: b.v, posMsgs: a.pos, posVoz: b.pos, dias: s.msgs.map((m, k) => m + s.voz[k] * 30) }; // 1 hora em call pesa como 30 mensagens
+    };
     ctx.ehContador = (id) => Boolean(ctx.db.get('SELECT 1 AS x FROM estatisticas_contadores WHERE canal = ?', id));
     ctx.bus.on('idsTrocados', ({ guild, mapa }) => {
       conta.gravar(); for (const [de, para] of mapa) { for (const t of ['dados', 'contadores', 'paineis']) ctx.db.run(`UPDATE OR IGNORE estatisticas_${t} SET canal = ? WHERE guild = ? AND canal = ?`, para, guild.id, de); for (const t of ['cargos', 'contadores']) ctx.db.run(`UPDATE estatisticas_${t} SET cargo = ? WHERE guild = ? AND cargo = ?`, para, guild.id, de); }

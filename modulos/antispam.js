@@ -17,8 +17,11 @@ const REGRAS = {
 // ---------- opções em texto ("chave=valor, chave=valor") ----------
 const ESCALADA = { aviso: 2, timeout: 4, kick: 8, ban: 12, duracao: 10 * MIN, validade: DIA };
 const LIMITES = { flood: 7, janela: 8, repeticao: 4, anexos: 12, emojis: 15, caps: 70, usuarios: 5, everyonestaff: 3, fantasma: 60, externos: 4, webhook: 10 };
-const memoTexto = new Map();
+// Um cache por conjunto de padrões: com os dois textos vazios, os pontos e os limites teriam a mesma chave.
+const memoTextos = new Map();
 function lerOpcoes(txt, padrao) {
+  if (!memoTextos.has(padrao)) memoTextos.set(padrao, new Map());
+  const memoTexto = memoTextos.get(padrao);
   if (memoTexto.has(txt)) return memoTexto.get(txt);
   const r = { ...padrao };
   for (const parte of String(txt ?? '').split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean)) {
@@ -833,6 +836,14 @@ CREATE TABLE IF NOT EXISTS antispam_correcoes (id INTEGER PRIMARY KEY, guild TEX
     const { itens } = auditar(ctx, guild, 'emx');
     if (itens.length) r.push(`Achei ${itens.length} permissões de marcação arriscadas. Revise com \`/marcacoes auditar\`.`);
     return r;
+  },
+  // O bot publica textos de membros (sugestões, frases do perfil): sem isto, seria um atalho para furar as regras.
+  preparar(ctx) {
+    ctx.corrigirMarcacoes = async (guild, autor) => { const { itens } = auditar(ctx, guild, 'e'); return itens.length ? (await corrigir(ctx, guild, itens, autor)).feitas.length : 0; };
+    ctx.textoBarrado = async (guild, membro, texto) => {
+      if (!membro || ctx.ehStaff(membro)) return null; const cfg = ctx.cfg(guild.id, NOME); if (cfg.cargosIsentos.some((id) => membro.roles.cache.has(id))) return null;
+      if (temEveryone(texto)) return 'marca todo mundo'; return (await analisarTexto(ctx, guild, texto, cfg)).find((v) => v.modo === 'agir' || v.regra === 'linksGolpe')?.motivo ?? null;
+    };
   },
   _teste: { tratar, estado, estadoGuild, limparMemoria, acharLinks, linkGolpe, avaliarHost, acharConvites, palavraProibida, assinarTexto, parecidas, estilo, temEveryone, lerOpcoes, ESCALADA, LIMITES, auditar, corrigir, desfazer, ultimaCorrecao, marca, textoGolpe },
 };

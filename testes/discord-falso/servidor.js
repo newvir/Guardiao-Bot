@@ -219,7 +219,7 @@ class DiscordFalso {
       const pedacos = []; for await (const p of req) pedacos.push(p);
       const bruto = Buffer.concat(pedacos);
       if (!u.pathname.startsWith('/api')) {
-        const a = parseInt(u.searchParams.get('ex') ?? '0', 16) * 1000 > this.agora() ? this.arquivos.get(u.pathname) : null;
+        const a = u.pathname.startsWith('/avatars/') || parseInt(u.searchParams.get('ex') ?? '0', 16) * 1000 > this.agora() ? this.arquivos.get(u.pathname) : null;
         res.writeHead(a ? 200 : 404, { 'content-type': a?.tipo ?? 'text/plain', 'content-length': a?.dados.length ?? 0 }); res.end(a?.dados); return;
       }
       const rota = u.pathname.replace(/^\/api(\/v\d+)?/, '');
@@ -257,10 +257,12 @@ class DiscordFalso {
   }
   // Espera o bot terminar: nenhuma requisição aberta e nenhum evento novo por `calma` ms.
   async quieto(calma = 40, limite = 15000) {
+    const { trabalhando } = require('../../nucleo/oficina');
     const fim = performance.now() + limite; let paradas = 0; let vista = -1;
     // Conta voltas do laço de eventos, não só tempo: com a máquina ocupada, 40 ms podem passar sem o bot ter tido a vez.
     for (;;) {
       await new Promise((ok) => setTimeout(ok, 5));
+      if (trabalhando()) this.ultimaAtividade = performance.now(); // imagem saindo da oficina
       if (this.emAndamento || this.ultimaAtividade !== vista) { paradas = 0; vista = this.ultimaAtividade; } else paradas++;
       if (paradas >= calma / 5 && performance.now() - this.ultimaAtividade >= calma) return;
       if (performance.now() > fim) throw new Error('o bot não parou de fazer requisições');

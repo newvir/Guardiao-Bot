@@ -12,6 +12,7 @@ const NOME_TIPO = { aviso: 'Aviso', nota: 'Nota', timeout: 'Silenciamento', kick
 
 function criarContexto({ client, db, pasta, modulos, agora = Date.now }) {
   const bus = new EventEmitter();
+  bus.setMaxListeners(60); // cada módulo escuta uma vez; o aviso padrão do Node é com 10
   bus.on('error', console.error);
   const travas = new Map();
   const ctx = { client, db, pasta, bus, agora, CORES, NOME_TIPO, modulos };
@@ -63,6 +64,11 @@ function criarContexto({ client, db, pasta, modulos, agora = Date.now }) {
     if (!membro) return false;
     if (membro.id === membro.guild.ownerId || membro.permissions.any([P.Administrator, P.ManageGuild, P.ModerateMembers, P.BanMembers, P.KickMembers])) return true;
     return ctx.cfg(membro.guild.id, 'geral').cargosStaff.some((id) => membro.roles.cache.has(id));
+  };
+  // Um cargo sem nenhuma permissão do Discord ainda pode dar poder: por estar na lista da staff ou por abrir um canal privado da equipe.
+  client.cargoDaEquipe = (cargo) => {
+    const { guild } = cargo; const g = ctx.cfg(guild.id, 'geral'); if (g.cargosStaff.includes(cargo.id)) return 'esse cargo é da equipe do bot';
+    return guild.channels.cache.some((c) => (c.id === g.categoriaStaff || (g.categoriaStaff && c.parentId === g.categoriaStaff) || [g.canalLogs, g.canalAlertas].includes(c.id)) && c.permissionOverwrites?.cache.get(cargo.id)?.allow.has(P.ViewChannel)) ? 'esse cargo abre canais da equipe' : null;
   };
   // Devolve o motivo de não poder punir, ou null.
   ctx.protegido = (guild, membro, autor) => {
@@ -171,8 +177,8 @@ function criarContexto({ client, db, pasta, modulos, agora = Date.now }) {
       if (tipo === 'kick') await membro.kick(razao);
       if (tipo === 'ban' || tipo === 'softban') await guild.bans.create(usuarioId, { reason: razao, deleteMessageSeconds: apagar });
       if (tipo === 'softban') await guild.bans.remove(usuarioId, 'Softban: só para limpar as mensagens');
-      if (tipo === 'quarentena') await colocarEmQuarentena(guild, membro, razao);
-      const furos = tipo === 'quarentena' ? ctx.furosQuarentena(guild.id) : [];
+      const abertos = tipo === 'quarentena' ? await colocarEmQuarentena(guild, membro, razao) : [];
+      const furos = tipo === 'quarentena' ? [...new Set([...ctx.furosQuarentena(guild.id), ...abertos])] : [];
       const aviso = furos.length ? `A quarentena não esconde ${furos.length} canais, porque não consigo mudar as permissões deles: ${cortar(furos.map((id) => `<#${id}>`).join(' '), 500)}` : null;
       const caso = ctx.criarCaso(guild.id, { usuario: usuarioId, autor: autorId, tipo, motivo, origem: o.origem, expiraEm });
       if (['timeout', 'ban'].includes(tipo)) {
@@ -193,17 +199,21 @@ function criarContexto({ client, db, pasta, modulos, agora = Date.now }) {
 
   // Desfaz ban, timeout ou quarentena. Devolve { ok, erro, caso }.
   ctx.retirar = async (guild, usuarioId, tipo, autor, motivo = 'Punição retirada') => {
+    let aviso = null;
     try {
       if (tipo === 'ban') await guild.bans.remove(usuarioId, cortar(motivo, 480));
       else {
         const membro = await guild.members.fetch(usuarioId).catch(() => null);
         if (tipo === 'timeout' && membro) await membro.timeout(null, cortar(motivo, 480));
-        if (tipo === 'quarentena') await tirarDaQuarentena(guild, usuarioId, membro, motivo);
+        if (tipo === 'quarentena') {
+          const presos = await tirarDaQuarentena(guild, usuarioId, membro, motivo);
+          if (presos.length) aviso = `Não consegui devolver a permissão pessoal em ${presos.length} canais. Confira à mão: ${cortar(presos.map((id) => `<#${id}>`).join(' '), 500)}`;
+        }
       }
       db.run('DELETE FROM temporarias WHERE guild = ? AND usuario = ? AND tipo = ?', guild.id, usuarioId, tipo);
       const caso = ctx.criarCaso(guild.id, { usuario: usuarioId, autor: autor?.id ?? client.user.id, tipo: tipo === 'ban' ? 'desban' : 'liberar', motivo });
-      await ctx.log(guild, `Caso #${caso} · ${tipo === 'ban' ? NOME_TIPO.desban : `${NOME_TIPO[tipo]} retirada`}`, `**Usuário:** <@${usuarioId}> (\`${usuarioId}\`)\n**Por:** ${autor ? `<@${autor.id}>` : 'automático'}\n**Motivo:** ${motivo}`, 'ok');
-      return { ok: true, caso };
+      await ctx.log(guild, `Caso #${caso} · ${tipo === 'ban' ? NOME_TIPO.desban : `${NOME_TIPO[tipo]} retirada`}`, `**Usuário:** <@${usuarioId}> (\`${usuarioId}\`)\n**Por:** ${autor ? `<@${autor.id}>` : 'automático'}\n**Motivo:** ${motivo}${aviso ? `\n⚠️ ${aviso}` : ''}`, 'ok');
+      return { ok: true, caso, aviso };
     } catch (e) { return { ok: false, erro: explicar(e) }; }
   };
 
@@ -243,6 +253,39 @@ function criarContexto({ client, db, pasta, modulos, agora = Date.now }) {
       await canal.permissionOverwrites.edit(g.cargoQuarentena, esconder(canal.guild), { type: OverwriteType.Role });
     }
   };
+  // Permissão pessoal, ou de um cargo que o bot não tira (impulsionador), vence o bloqueio do cargo Quarentena.
+  // Fecha esses canais para a pessoa, guarda como estavam e devolve os que não deu para fechar.
+  async function fecharPessoais(guild, membro, ficam, razao) {
+    const falhas = []; const g = ctx.cfg(guild.id, 'geral');
+    for (const c of guild.channels.cache.values()) {
+      if (!c.permissionOverwrites || c.id === g.canalQuarentena) continue;
+      const cache = c.permissionOverwrites.cache; const o = cache.get(membro.id);
+      if (!o?.allow.has(P.ViewChannel) && (o?.deny.has(P.ViewChannel) || !ficam.some((r) => cache.get(r.id)?.allow.has(P.ViewChannel)))) continue;
+      const salvo = db.run('INSERT INTO quarentena_canais VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING', guild.id, membro.id, c.id, o ? 1 : 0, o?.allow.has(P.ViewChannel) ? 1 : 0).changes;
+      try { await c.permissionOverwrites.edit(membro.id, { ViewChannel: false }, { type: OverwriteType.Member, reason: razao }); } catch (e) {
+        console.error(`[${guild.name}] quarentena de ${membro.id} em ${c.name}: ${e.message}`); falhas.push(c.id);
+        if (salvo) db.run('DELETE FROM quarentena_canais WHERE guild = ? AND usuario = ? AND canal = ?', guild.id, membro.id, c.id);
+      }
+    }
+    return falhas;
+  }
+  async function abrirPessoais(guild, usuarioId, motivo) {
+    const falhas = []; const razao = cortar(motivo, 480);
+    for (const l of db.all('SELECT * FROM quarentena_canais WHERE guild = ? AND usuario = ?', guild.id, usuarioId)) {
+      const c = guild.channels.cache.get(l.canal); const o = c?.permissionOverwrites?.cache.get(usuarioId);
+      try {
+        // Se a equipe já mudou essa permissão à mão, fica como ela deixou.
+        if (o?.deny.has(P.ViewChannel)) {
+          if (!l.existia && o.allow.bitfield === 0n && o.deny.bitfield === P.ViewChannel) await c.permissionOverwrites.delete(usuarioId, razao);
+          else await c.permissionOverwrites.edit(usuarioId, { ViewChannel: l.antes ? true : null }, { type: OverwriteType.Member, reason: razao });
+        }
+      } catch (e) { console.error(`[${guild.name}] fim da quarentena em ${c.name}: ${e.message}`); falhas.push(l.canal); }
+    }
+    db.run('DELETE FROM quarentena_canais WHERE guild = ? AND usuario = ?', guild.id, usuarioId);
+    return falhas;
+  }
+  // O backup recriou canais: a permissão guardada acompanha o ID novo.
+  bus.on('idsTrocados', ({ guild, mapa }) => { for (const { canal } of db.all('SELECT DISTINCT canal FROM quarentena_canais WHERE guild = ?', guild.id)) if (mapa.has(canal) && mapa.get(canal) !== canal) db.run('UPDATE OR REPLACE quarentena_canais SET canal = ? WHERE guild = ? AND canal = ?', mapa.get(canal), guild.id, canal); });
   async function colocarEmQuarentena(guild, membro, razao) {
     const cargo = await ctx.garantirQuarentena(guild);
     if (!cargo.editable) throw new Error('o cargo Quarentena está acima do meu');
@@ -256,6 +299,7 @@ function criarContexto({ client, db, pasta, modulos, agora = Date.now }) {
     }
     // Perder a permissão de ver o canal não tira ninguém da chamada em que já está.
     if (membro.voice?.channelId) await membro.voice.disconnect(razao).catch(() => {});
+    return fecharPessoais(guild, membro, ficam, razao);
   }
   async function tirarDaQuarentena(guild, usuarioId, membro, motivo) {
     const l = db.get('SELECT cargos FROM quarentenas WHERE guild = ? AND usuario = ?', guild.id, usuarioId);
@@ -266,12 +310,14 @@ function criarContexto({ client, db, pasta, modulos, agora = Date.now }) {
       await membro.roles.set([...new Set([...membro.roles.cache.keys()].filter((id) => id !== q && id !== guild.id).concat(voltar))], motivo);
     }
     db.run('DELETE FROM quarentenas WHERE guild = ? AND usuario = ?', guild.id, usuarioId);
+    return abrirPessoais(guild, usuarioId, motivo);
   }
   // Quem sai e volta não escapa da quarentena.
   ctx.aoEntrar = async (membro) => {
     if (!ctx.emQuarentena(membro.guild.id, membro.id)) return;
     const cargo = await ctx.garantirQuarentena(membro.guild);
     await membro.roles.set([cargo.id], 'Voltou ainda em quarentena');
+    await fecharPessoais(membro.guild, membro, membro.roles.cache.filter((r) => r.managed), 'Voltou ainda em quarentena');
   };
 
   // Roda a cada minuto: tira bans vencidos e renova timeouts longos.

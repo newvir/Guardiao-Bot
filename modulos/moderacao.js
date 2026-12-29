@@ -1,16 +1,18 @@
 // Punições, histórico, limpeza, trancas, denúncias e acompanhamento da equipe.
 const {
   SlashCommandBuilder, ContextMenuCommandBuilder, ApplicationCommandType, ActionRowBuilder, ButtonBuilder, ButtonStyle: B,
-  ModalBuilder, TextInputBuilder, TextInputStyle, ChannelType, OverwriteType, PermissionFlagsBits: P, SnowflakeUtil,
+  ModalBuilder, TextInputBuilder, TextInputStyle, StringSelectMenuBuilder, ChannelSelectMenuBuilder, UserSelectMenuBuilder, ChannelType, OverwriteType, PermissionFlagsBits: P, SnowflakeUtil,
 } = require('discord.js');
 const { MIN, HORA, DIA, cortar, lerDuracao, textoDuracao, quando } = require('../nucleo/util');
+const { simples } = require('../nucleo/nomes');
+const { nomeLegivel } = require('../nucleo/cartao');
 
 const linha = (...c) => new ActionRowBuilder().addComponents(...c);
 const botao = (id, rotulo, estilo = B.Secondary) => new ButtonBuilder().setCustomId(id).setLabel(rotulo).setStyle(estilo);
 const semPing = { allowedMentions: { parse: [] } };
 const POR_PAGINA = 8;
 const GRAVES = ['kick', 'ban', 'softban', 'quarentena'];
-const NOME_PERM = { ModerateMembers: 'Silenciar membros', KickMembers: 'Expulsar membros', BanMembers: 'Banir membros', ManageMessages: 'Gerenciar mensagens', ManageChannels: 'Gerenciar canais', ManageGuild: 'Gerenciar servidor', ManageRoles: 'Gerenciar cargos', CreateInstantInvite: 'Criar convite', ReadMessageHistory: 'Ver histórico' };
+const NOME_PERM = { ModerateMembers: 'Silenciar membros', KickMembers: 'Expulsar membros', BanMembers: 'Banir membros', ManageMessages: 'Gerenciar mensagens', ManageChannels: 'Gerenciar canais', ManageGuild: 'Gerenciar servidor', ManageRoles: 'Gerenciar cargos', CreateInstantInvite: 'Criar convite', ReadMessageHistory: 'Ver histórico', MoveMembers: 'Mover membros', MuteMembers: 'Silenciar membros na voz', ManageNicknames: 'Gerenciar apelidos' };
 const PERM_TIPO = { timeout: 'ModerateMembers', liberar: 'ModerateMembers', quarentena: 'ModerateMembers', kick: 'KickMembers', ban: 'BanMembers', softban: 'BanMembers', desban: 'BanMembers' };
 
 // ---- permissões de quem usa ----
@@ -25,7 +27,7 @@ const textoObrigatorio = (t, nome = 'motivo') => { const v = String(t ?? '').tri
 function duracaoOpcional(txt) {
   if (!txt) return null;
   const d = lerDuracao(txt);
-  if (!d) throw new Error('Duração inválida. Exemplos: `10m`, `2h`, `7d`, `2sem`, `1a`.');
+  if (!d) throw new Error('Duração inválida. Exemplos: `10m`, `2h`, `1d12h`, `7d`, `2sem`, `1mes`, `1a`.');
   return d;
 }
 
@@ -187,47 +189,226 @@ async function apagar(canal, ids) {
   for (let n = 0; n < ids.length; n += 100) await canal.bulkDelete(ids.slice(n, n + 100), true);
   return ids.length;
 }
-const canaisDeRegistro = (ctx, guildId) => { const g = ctx.cfg(guildId, 'geral'); return [g.canalLogs, g.canalAlertas].filter(Boolean); };
+const canaisDeRegistro = (ctx, guildId) => { const g = ctx.cfg(guildId, 'geral'); const r = ctx.cfg(guildId, 'registros'); return [g.canalLogs, g.canalAlertas, ...Object.keys(r).filter((k) => k.endsWith('Canal')).map((k) => r[k])].filter(Boolean); };
+
+const TIPOS_LIMPAR = [ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildVoice, ChannelType.GuildStageVoice, ChannelType.PublicThread, ChannelType.PrivateThread, ChannelType.AnnouncementThread];
+const VER_E_APAGAR = [P.ViewChannel, P.ReadMessageHistory, P.ManageMessages];
+const ehRegistro = (ctx, canal) => { const l = canaisDeRegistro(ctx, canal.guild.id); return l.includes(canal.id) || (canal.isThread?.() && l.includes(canal.parentId)); };
+// Confere quem pede e o próprio bot, canal por canal. Lança o motivo.
+function autorizarLimpeza(ctx, membro, canal) {
+  exigir(ctx, membro, 'ManageMessages', canal);
+  if (!canal.permissionsFor(membro)?.has(P.ViewChannel)) throw new Error(`Você não vê ${canal}.`);
+  if (ehRegistro(ctx, canal) && !membro.permissions.has(P.Administrator)) throw new Error('Só administradores podem limpar os canais de registro.');
+  if (!canal.permissionsFor(canal.guild.members.me)?.has(VER_E_APAGAR)) throw new Error(`Preciso de Ver canal, Ver histórico e Gerenciar mensagens em ${canal}.`);
+}
+const canaisDoComando = (i) => [...new Map(['canal', 'canal2', 'canal3', 'canal4', 'canal5'].map((n) => i.options.getChannel(n)).filter(Boolean).map((c) => [c.id, c])).values()];
+// Junta as mensagens de vários canais. noTotal: a quantidade vale para a soma, ficando com as mais recentes.
+async function juntar(ctx, canais, { quantidade, noTotal = false, ...o }) {
+  const r = { por: [], n: 0, antigas: false, fixas: 0, falhas: [] }; let todas = [];
+  for (const canal of canais) {
+    try { const x = await coletar(ctx, canal, { max: quantidade, ...o }); todas.push(...x.ids.map((id) => ({ id, canal }))); r.antigas ||= x.antigas; r.fixas += x.fixas; } catch (e) { r.falhas.push(`${canal}: ${e.message}`); }
+  }
+  if (noTotal) todas = todas.sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? 1 : -1)).slice(0, quantidade);
+  for (const canal of canais) { const ids = todas.filter((x) => x.canal.id === canal.id).map((x) => x.id); if (ids.length) r.por.push({ canal, ids }); }
+  r.n = todas.length; return r;
+}
+async function apagarJuntas(ctx, guild, r, { por, titulo = 'Mensagens limpas', detalhes }) {
+  const feito = []; let n = 0;
+  for (const { canal, ids } of r.por) { try { const k = await apagar(canal, ids); n += k; feito.push(`${canal} (${k})`); } catch (e) { r.falhas.push(`${canal}: ${e.message}`); } }
+  if (n) await ctx.log(guild, titulo, `**Por:** <@${por}>\n**Apagadas:** ${n}\n**Canais:** ${cortar(feito.join(' '), 1500)}${detalhes ? `\n**Filtros:** ${detalhes}` : ''}`, 'aviso');
+  const onde = feito.length === 1 ? ` em ${r.por.find((x) => feito[0].startsWith(`${x.canal} `)).canal}` : feito.length ? ` em ${feito.length} canais: ${cortar(feito.join(' '), 900)}` : '';
+  return cortar([`✅ ${n} ${n === 1 ? 'mensagem apagada' : 'mensagens apagadas'}${onde}.`, r.fixas && `📌 Mantive ${r.fixas} fixadas.`, r.antigas && AVISO_ANTIGAS, r.falhas.length && `⚠️ Falhas em ${r.falhas.length}: ${r.falhas.slice(0, 5).join('; ')}`].filter(Boolean).join('\n'), 1900);
+}
+const AVISO_ANTIGAS = '⚠️ O Discord não deixa apagar em lote mensagens com mais de 14 dias. Ignorei as mais antigas.';
+function filtroDe({ usuarios = [], texto, bots, anexos, links }) {
+  const t = texto?.toLowerCase();
+  return (m) => (!usuarios.length || usuarios.includes(m.author?.id)) && (!t || m.content?.toLowerCase().includes(t)) && (!bots || m.author?.bot) && (!anexos || m.attachments?.size) && (!links || TEM_LINK.test(m.content ?? ''));
+}
+const descreverFiltro = ({ usuarios = [], texto, bots, anexos, links, periodo }) => [usuarios.length && `de ${usuarios.map((x) => `<@${x}>`).join(' ')}`, texto && `texto "${cortar(texto, 80)}"`, bots && 'só bots', anexos && 'só anexos', links && 'só links', periodo && `últimos ${textoDuracao(periodo)}`].filter(Boolean).join(', ');
+const comTravaSeVarios = (ctx, gid, canais, fn) => (canais.length > 1 ? ctx.comTrava(gid, 'limpeza de mensagens', fn) : fn());
 
 async function limparCanal(i, ctx) {
-  const canal = i.options.getChannel('canal') ?? i.channel;
-  exigir(ctx, i.member, 'ManageMessages', canal);
-  if (canaisDeRegistro(ctx, i.guildId).includes(canal.id) && !i.member.permissions.has(P.Administrator)) throw new Error('Só administradores podem limpar os canais de registro.');
-  if (!canal.permissionsFor(i.guild.members.me)?.has([P.ViewChannel, P.ReadMessageHistory, P.ManageMessages])) throw new Error(`Preciso de Ver canal, Ver histórico e Gerenciar mensagens em ${canal}.`);
-  const usuario = i.options.getUser('usuario'); const texto = i.options.getString('texto')?.toLowerCase(); const periodo = duracaoOpcional(i.options.getString('periodo'));
-  const [bots, anexos, links] = ['so_bots', 'so_anexos', 'so_links'].map((n) => i.options.getBoolean(n));
-  const r = await coletar(ctx, canal, {
-    max: i.options.getInteger('quantidade'), desde: periodo ? ctx.agora() - periodo : 0, paginas: 10, fixadas: i.options.getBoolean('incluir_fixadas') ?? false,
-    serve: (m) => (!usuario || m.author?.id === usuario.id) && (!texto || m.content?.toLowerCase().includes(texto)) && (!bots || m.author?.bot) && (!anexos || m.attachments?.size) && (!links || TEM_LINK.test(m.content ?? '')),
+  const escolhidos = canaisDoComando(i); const canais = escolhidos.length ? escolhidos : [i.channel];
+  for (const c of canais) autorizarLimpeza(ctx, i.member, c);
+  const usuario = i.options.getUser('usuario'); const [bots, anexos, links] = ['so_bots', 'so_anexos', 'so_links'].map((n) => i.options.getBoolean(n));
+  const f = { usuarios: usuario ? [usuario.id] : [], texto: i.options.getString('texto'), bots, anexos, links, periodo: duracaoOpcional(i.options.getString('periodo')) };
+  return comTravaSeVarios(ctx, i.guildId, canais, async () => {
+    const r = await juntar(ctx, canais, { quantidade: i.options.getInteger('quantidade'), desde: f.periodo ? ctx.agora() - f.periodo : 0, paginas: 10, fixadas: i.options.getBoolean('incluir_fixadas') ?? false, serve: filtroDe(f) });
+    return i.editReply({ content: await apagarJuntas(ctx, i.guild, r, { por: i.user.id, detalhes: descreverFiltro(f) }), ...semPing });
   });
-  const n = await apagar(canal, r.ids);
-  const filtros = [usuario && `usuário <@${usuario.id}>`, texto && `texto "${cortar(texto, 80)}"`, bots && 'só bots', anexos && 'só anexos', links && 'só links', periodo && `últimos ${textoDuracao(periodo)}`].filter(Boolean).join(', ');
-  if (n) await ctx.log(i.guild, 'Mensagens limpas', `**Canal:** ${canal}\n**Por:** <@${i.user.id}>\n**Apagadas:** ${n}${filtros ? `\n**Filtros:** ${filtros}` : ''}`, 'aviso');
-  return i.editReply({ content: [`✅ ${n} ${n === 1 ? 'mensagem apagada' : 'mensagens apagadas'} em ${canal}.`, r.fixas && `📌 Mantive ${r.fixas} fixadas.`, r.antigas && '⚠️ O Discord não deixa apagar em lote mensagens com mais de 14 dias. Ignorei as mais antigas.'].filter(Boolean).join('\n'), ...semPing });
 }
 async function limparUsuario(i, ctx) {
   exigir(ctx, i.member, 'ManageMessages');
   const usuario = i.options.getUser('usuario');
   if (usuario.id === ctx.client.user.id) throw new Error('Isso apagaria painéis e registros do bot. Limpe canal por canal.');
-  const janela = Math.min(duracaoOpcional(i.options.getString('periodo')) ?? DIA, LIMITE_BULK);
+  const quantidade = i.options.getInteger('quantidade'); const periodo = duracaoOpcional(i.options.getString('periodo'));
+  // Com quantidade e sem período, valem as últimas da pessoa, de quando forem (até os 14 dias do Discord).
+  const janela = Math.min(periodo ?? (quantidade ? LIMITE_BULK : DIA), LIMITE_BULK);
   const desde = ctx.agora() - janela; const maxCanais = ctx.cfg(i.guildId, 'moderacao').limparCanais;
-  const eu = i.guild.members.me;
-  const registro = i.member.permissions.has(P.Administrator) ? [] : canaisDeRegistro(ctx, i.guildId);
+  const escolhidos = canaisDoComando(i); for (const c of escolhidos) autorizarLimpeza(ctx, i.member, c);
+  const eu = i.guild.members.me; const recente = (c) => SnowflakeUtil.timestampFrom(c.lastMessageId);
   // lastMessageId diz de graça quais canais tiveram conversa na janela.
-  const canais = [...i.guild.channels.cache.values()].filter((c) => c.isTextBased?.() && c.lastMessageId && SnowflakeUtil.timestampFrom(c.lastMessageId) >= desde && !registro.includes(c.id)
-    && c.permissionsFor(eu)?.has([P.ViewChannel, P.ReadMessageHistory, P.ManageMessages]) && c.permissionsFor(i.member)?.has([P.ViewChannel, P.ManageMessages]))
-    .sort((a, b) => SnowflakeUtil.timestampFrom(b.lastMessageId) - SnowflakeUtil.timestampFrom(a.lastMessageId));
+  const canais = escolhidos.length ? escolhidos : [...i.guild.channels.cache.values()].filter((c) => c.isTextBased?.() && c.lastMessageId && recente(c) >= desde && (i.member.permissions.has(P.Administrator) || !ehRegistro(ctx, c))
+    && c.permissionsFor(eu)?.has(VER_E_APAGAR) && c.permissionsFor(i.member)?.has([P.ViewChannel, P.ManageMessages])).sort((a, b) => recente(b) - recente(a));
   return ctx.comTrava(i.guildId, 'limpeza de mensagens', async () => {
-    let n = 0; let falhas = 0; const onde = [];
-    for (const c of canais.slice(0, maxCanais)) {
-      try {
-        const r = await coletar(ctx, c, { max: 300, desde, paginas: 3, fixadas: false, serve: (m) => m.author?.id === usuario.id });
-        if (r.ids.length) { n += await apagar(c, r.ids); onde.push(`${c}`); }
-      } catch { falhas++; }
-    }
-    if (n) await ctx.log(i.guild, 'Mensagens de um usuário limpas', `**Usuário:** <@${usuario.id}> (\`${usuario.id}\`)\n**Por:** <@${i.user.id}>\n**Período:** últimos ${textoDuracao(janela)}\n**Apagadas:** ${n}\n**Canais:** ${cortar(onde.join(' '), 1500)}`, 'aviso');
-    return i.editReply({ content: [`✅ ${n} mensagens de <@${usuario.id}> apagadas em ${onde.length} canais.`, canais.length > maxCanais && `⚠️ Olhei os ${maxCanais} canais mais recentes de ${canais.length}.`, falhas && `⚠️ Falhei em ${falhas} canais.`, 'Verifiquei até 300 mensagens recentes por canal.'].filter(Boolean).join('\n'), ...semPing });
+    const paginas = escolhidos.length ? 10 : 3;
+    const r = await juntar(ctx, canais.slice(0, maxCanais), { quantidade: quantidade ?? (escolhidos.length ? 1000 : 300), noTotal: Boolean(quantidade), desde, paginas, fixadas: false, serve: (m) => m.author?.id === usuario.id });
+    r.antigas = false; // a janela já é explicada abaixo
+    const t = await apagarJuntas(ctx, i.guild, r, { por: i.user.id, titulo: 'Mensagens de um usuário limpas', detalhes: descreverFiltro({ usuarios: [usuario.id], periodo: janela }) });
+    return i.editReply({ content: cortar([t, quantidade && r.n < quantidade && `Só achei ${r.n} de <@${usuario.id}> nos últimos ${textoDuracao(Math.ceil(janela / HORA) * HORA)}.`, canais.length > maxCanais && `⚠️ Olhei os ${maxCanais} canais mais recentes de ${canais.length}.`, `Olhei até ${paginas * 100} mensagens recentes por canal.`].filter(Boolean).join('\n'), 1990), ...semPing });
   });
+}
+
+// ---- painel de limpeza: vários canais e pessoas, com contagem antes de apagar ----
+const FILTROS = { bots: 'Só de bots', anexos: 'Só com anexos', links: 'Só com links', fixadas: 'Apagar também as fixadas', noTotal: 'Contar a quantidade no total, não por canal' };
+const espiar = (ctx, id, i) => { const p = pendentes.get(id); return p && p.autor === i.user.id && p.guild === i.guildId && p.ate >= ctx.agora() ? p : null; };
+function telaLimpar(ctx, id, p, aviso) {
+  const canais = new ChannelSelectMenuBuilder().setCustomId(`mo:l:canais:${id}`).setPlaceholder('Canais ou categorias (até 25)').setMinValues(1).setMaxValues(25).setChannelTypes(...TIPOS_LIMPAR, ChannelType.GuildCategory);
+  if (p.canais.length) canais.setDefaultChannels(p.canais);
+  const pessoas = new UserSelectMenuBuilder().setCustomId(`mo:l:pessoas:${id}`).setPlaceholder('De quem? Vazio = todos').setMinValues(0).setMaxValues(10);
+  if (p.usuarios.length) pessoas.setDefaultUsers(p.usuarios);
+  return { content: '', ...semPing, embeds: [ctx.embed('Limpar mensagens (nada foi apagado ainda)', [aviso, `**Quantidade:** ${p.quantidade} ${p.filtros.includes('noTotal') ? 'no total' : 'em cada canal'}`, `**Período:** ${p.periodo ? `últimos ${textoDuracao(p.periodo)}` : 'qualquer (até 14 dias)'}`, `**Texto:** ${p.texto ? `contém "${cortar(p.texto, 100)}"` : 'qualquer'}`, '', 'Escolha abaixo e toque em **Procurar**. Eu mostro quantas achei antes de apagar.'].filter((x) => x != null).join('\n'))],
+    components: [linha(canais), linha(pessoas), linha(new StringSelectMenuBuilder().setCustomId(`mo:l:filtros:${id}`).setPlaceholder('Filtros').setMinValues(0).setMaxValues(5).addOptions(Object.entries(FILTROS).map(([value, label]) => ({ value, label, default: p.filtros.includes(value) })))),
+      linha(botao(`mo:l:ajustes:${id}`, 'Quantidade, período e texto'), botao(`mo:l:procurar:${id}`, 'Procurar', B.Primary).setDisabled(!p.canais.length), botao(`mo:nao:${id}`, 'Cancelar'))] };
+}
+const telaAchadas = (ctx, id, r, voltar, detalhes) => ({ content: '', ...semPing, embeds: [ctx.embed(r.n ? `Apagar ${r.n} ${r.n === 1 ? 'mensagem' : 'mensagens'}?` : 'Nenhuma mensagem encontrada', cortar([r.por.map((x) => `${x.canal}: **${x.ids.length}**`).join('\n'), detalhes && `**Filtros:** ${detalhes}`, r.fixas && `📌 ${r.fixas} fixadas ficam.`, r.antigas && AVISO_ANTIGAS, r.falhas.length && `⚠️ Não olhei: ${r.falhas.slice(0, 5).join('; ')}`, r.n && '**Não dá para desfazer.**'].filter(Boolean).join('\n\n'), 3900), r.n ? 'grave' : 'aviso')],
+  components: [linha(...(r.n ? [botao(`mo:l:apagar:${id}`, `Apagar ${r.n}`, B.Danger)] : []), ...(voltar ? [botao(`mo:l:voltar:${id}`, 'Voltar')] : []), botao(`mo:nao:${id}`, 'Cancelar'))] });
+async function painelLimpar(i, ctx, acao, id) {
+  const p = espiar(ctx, id, i); if (!p) return i.update({ content: 'Este painel expirou. Use `/limpar painel` de novo.', embeds: [], components: [] });
+  if (acao === 'canais') { p.canais = [...i.values]; return i.update(telaLimpar(ctx, id, p)); }
+  if (acao === 'pessoas') { p.usuarios = [...i.values]; return i.update(telaLimpar(ctx, id, p)); }
+  if (acao === 'filtros') { p.filtros = [...i.values]; return i.update(telaLimpar(ctx, id, p)); }
+  if (acao === 'voltar') { p.r = null; return i.update(telaLimpar(ctx, id, p)); }
+  if (acao === 'ajustes') {
+    const campo = (nome, rotulo, valor, max, dica) => { const t = new TextInputBuilder().setCustomId(nome).setLabel(rotulo).setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(max).setPlaceholder(dica); if (valor) t.setValue(String(valor)); return linha(t); };
+    return i.showModal(new ModalBuilder().setCustomId(`mo:l:salvar:${id}`).setTitle('Limpar mensagens').addComponents(campo('quantidade', 'Quantas (1 a 500)', p.quantidade, 3, '50'), campo('periodo', 'Só as recentes (vazio = qualquer)', p.periodoTxt, 20, '30m, 2h, 1d12h, 7d'), campo('texto', 'Que contenham (vazio = qualquer)', p.texto, 100, 'Uma palavra ou frase')));
+  }
+  if (acao === 'salvar') {
+    const [q, per, txt] = ['quantidade', 'periodo', 'texto'].map((n) => i.fields.getTextInputValue(n).trim()); const n = Number(q || 50);
+    if (!Number.isInteger(n) || n < 1 || n > 500) return i.update(telaLimpar(ctx, id, p, '⚠️ A quantidade vai de 1 a 500. Nada mudou.\n'));
+    if (per && !lerDuracao(per)) return i.update(telaLimpar(ctx, id, p, '⚠️ Período inválido. Exemplos: `30m`, `2h`, `1d12h`, `7d`. Nada mudou.\n'));
+    Object.assign(p, { quantidade: n, periodo: per ? lerDuracao(per) : null, periodoTxt: per, texto: txt || null }); return i.update(telaLimpar(ctx, id, p));
+  }
+  if (acao === 'procurar') {
+    const alvos = new Map(); const fora = [];
+    for (const c of p.canais.map((x) => i.guild.channels.cache.get(x)).filter(Boolean)) {
+      const filhos = c.type === ChannelType.GuildCategory ? [...i.guild.channels.cache.values()].filter((x) => x.parentId === c.id && TIPOS_LIMPAR.includes(x.type) && x.permissionsFor(i.member)?.has(P.ViewChannel)) : [c];
+      for (const x of filhos) { try { autorizarLimpeza(ctx, i.member, x); alvos.set(x.id, x); } catch (e) { fora.push(`${x}: ${e.message}`); } }
+    }
+    if (!alvos.size) return i.update(telaLimpar(ctx, id, p, `⚠️ ${cortar(fora.slice(0, 5).join('\n') || 'Não há canais para olhar aí.', 900)}\n`));
+    const lista = [...alvos.values()]; if (lista.length > 50) fora.push(`${lista.length - 50} canais além do limite de 50`);
+    await i.update({ content: `Procurando em ${Math.min(lista.length, 50)} ${lista.length === 1 ? 'canal' : 'canais'}…`, embeds: [], components: [] });
+    const f = { usuarios: p.usuarios, texto: p.texto, periodo: p.periodo, ...Object.fromEntries(['bots', 'anexos', 'links'].map((k) => [k, p.filtros.includes(k)])) };
+    const r = await juntar(ctx, lista.slice(0, 50), { quantidade: p.quantidade, noTotal: p.filtros.includes('noTotal'), desde: p.periodo ? ctx.agora() - p.periodo : 0, paginas: lista.length > 10 ? 3 : 10, fixadas: p.filtros.includes('fixadas'), serve: filtroDe(f) });
+    r.falhas.unshift(...fora); p.r = r; p.detalhes = descreverFiltro(f); p.ate = ctx.agora() + 10 * MIN;
+    return i.editReply(telaAchadas(ctx, id, r, true, p.detalhes));
+  }
+  if (acao !== 'apagar' || !p.r) return i.update(telaLimpar(ctx, id, p));
+  const { r } = p; pendentes.delete(id); // antes de qualquer espera: dois cliques não apagam duas vezes
+  r.falhas = []; r.por = r.por.filter((x) => { try { autorizarLimpeza(ctx, i.member, x.canal); return true; } catch (e) { r.falhas.push(e.message); return false; } });
+  await i.update({ content: 'Apagando…', embeds: [], components: [] });
+  return comTravaSeVarios(ctx, i.guildId, r.por, async () => i.editReply({ content: await apagarJuntas(ctx, i.guild, r, { por: i.user.id, detalhes: p.detalhes }), ...semPing }));
+}
+async function apagarDaqui(i, ctx) {
+  const m = i.targetMessage; const canal = i.guild.channels.cache.get(m.channelId) ?? i.channel; autorizarLimpeza(ctx, i.member, canal);
+  const r = await juntar(ctx, [canal], { quantidade: 1000, desde: m.createdTimestamp, paginas: 10, fixadas: false, serve: (x) => BigInt(x.id) >= BigInt(m.id) });
+  const id = guardar(ctx, { autor: i.user.id, guild: i.guildId, r, detalhes: `de uma mensagem para baixo${r.n >= 1000 ? ' (só as 1000 mais recentes)' : ''}` });
+  return i.editReply(telaAchadas(ctx, id, r, false, pendentes.get(id).detalhes));
+}
+
+// ---- botão direito > Apps > Punir ----
+const ACOES_MENU = [['aviso', 'Avisar', B.Secondary], ['timeout', 'Silenciar', B.Secondary], ['quarentena', 'Quarentena', B.Primary], ['kick', 'Expulsar', B.Danger], ['ban', 'Banir', B.Danger]];
+const telaPunir = (ctx, i, uid) => {
+  const n = ctx.db.get('SELECT COUNT(*) AS n FROM casos WHERE guild = ? AND usuario = ? AND anulado = 0', i.guildId, uid).n;
+  return { ...semPing, embeds: [ctx.embed('Punir', `<@${uid}> (\`${uid}\`)\nCasos válidos: **${n}**\n\nEscolha a ação. Depois eu peço o motivo.`, 'aviso')], components: [linha(...ACOES_MENU.map(([t, nome, est]) => botao(`mo:pu:${t}:${uid}`, nome, est))), linha(botao(`mo:h:${uid}:0`, 'Ver histórico'))] };
+};
+function modalPunir(i, ctx, tipo, uid) {
+  exigir(ctx, i.member, PERM_TIPO[tipo]); const campos = [linha(new TextInputBuilder().setCustomId('motivo').setLabel('Motivo (a pessoa vai ler)').setStyle(TextInputStyle.Paragraph).setMaxLength(1000).setRequired(true))];
+  if (['timeout', 'ban'].includes(tipo)) campos.push(linha(new TextInputBuilder().setCustomId('duracao').setLabel('Duração (vazio = permanente)').setPlaceholder('10m, 2h, 7d, 1mes').setStyle(TextInputStyle.Short).setMaxLength(20).setRequired(false)));
+  return i.showModal(new ModalBuilder().setCustomId(`mo:pm:${tipo}:${uid}`).setTitle(ACOES_MENU.find(([t]) => t === tipo)[1]).addComponents(...campos));
+}
+async function enviarPunir(i, ctx, tipo, uid) {
+  exigir(ctx, i.member, PERM_TIPO[tipo]); await i.deferReply({ flags: 64 });
+  const comPrazo = ['timeout', 'ban'].includes(tipo); const o = { motivo: textoObrigatorio(i.fields.getTextInputValue('motivo')), ...(comPrazo ? { duracao: duracaoOpcional(i.fields.getTextInputValue('duracao').trim()) } : {}), convite: tipo === 'kick' && ctx.cfg(i.guildId, 'moderacao').conviteKick };
+  return i.editReply({ content: await punir(i, ctx, uid, tipo, o), ...semPing });
+}
+
+// ---- apelidos ----
+const SEM_ENFEITE = /[\p{Extended_Pictographic}\p{Emoji_Modifier}\ufe0f\u200d\s]/gu;
+// Ruim de ler ou de marcar: sem letras comuns, ou com mais de um terço de símbolos e letras enfeitadas.
+function dificil(nome) { const l = [...nome.replace(SEM_ENFEITE, '')]; const bons = l.filter((c) => /[\p{Script=Latin}\p{N}_.\-]/u.test(c) && c.normalize('NFKC') === c).length; return !/[\p{Script=Latin}\p{N}]/u.test(l.join('').normalize('NFKC')) || !bons || (l.length - bons) / l.length > 0.34; }
+const apelidoLimpo = (m) => { const t = cortar(nomeLegivel(simples(m.displayName).replace(/[\u0300-\u036f]{2,}/g, ''), m.user.username), 32); return /[\p{L}\p{N}]/u.test(t) ? t : 'Membro'; };
+function barrarApelido(i, m) {
+  if (m.id === i.guild.ownerId) return 'o Discord não deixa mudar o apelido do dono'; if (m.id !== i.user.id && i.user.id !== i.guild.ownerId && m.roles.highest.comparePositionTo(i.member.roles.highest) >= 0) return 'o cargo dessa pessoa é igual ou maior que o seu'; return m.manageable ? null : 'o cargo dessa pessoa está acima do meu';
+}
+async function comandoApelido(i, ctx) {
+  const sub = i.options.getSubcommand(); exigir(ctx, i.member, 'ManageNicknames'); if (!i.guild.members.me.permissions.has(P.ManageNicknames)) throw new Error('Falta no meu cargo a permissão **Gerenciar apelidos**.');
+  if (sub === 'corrigir-todos') {
+    await i.guild.members.fetch(); const l = [...i.guild.members.cache.values()].filter((m) => !m.user.bot && !ctx.ehStaff(m) && dificil(m.displayName) && !barrarApelido(i, m)).slice(0, 200).map((m) => ({ id: m.id, antes: m.displayName, novo: apelidoLimpo(m) })).filter((x) => x.novo !== x.antes);
+    if (!l.length) return i.editReply('✅ Todos os nomes estão fáceis de ler.'); return i.editReply({ ...semPing, embeds: [ctx.embed(`Corrigir ${l.length} ${l.length === 1 ? 'nome' : 'nomes'}? (nada mudou ainda)`, `${l.slice(0, 25).map((x) => `<@${x.id}> → **${cortar(x.novo, 32)}**`).join('\n')}${l.length > 25 ? `\n… e mais ${l.length - 25}` : ''}\n\nSó mudo o apelido neste servidor. A equipe fica de fora.`, 'aviso')], components: [confirmar(i, ctx, { tipo: 'apelidos', lista: l }, `Corrigir ${l.length}`)] });
+  }
+  const m = i.options.getMember('usuario'); if (!m) throw new Error('Essa pessoa não está no servidor.'); const p = barrarApelido(i, m); if (p) throw new Error(`Não foi possível: ${p}.`); const antes = m.nickname; const novo = sub === 'limpar' ? null : sub === 'corrigir' ? apelidoLimpo(m) : textoObrigatorio(i.options.getString('apelido'), 'apelido');
+  await m.setNickname(novo, cortar(`Apelido por ${i.user.tag}`, 480)); await ctx.log(i.guild, 'Apelido mudado', `**Pessoa:** <@${m.id}>\n**Antes:** ${antes ?? '(sem apelido)'}\n**Depois:** ${novo ?? '(sem apelido)'}\n**Por:** <@${i.user.id}>`); return i.editReply({ content: novo ? `✅ <@${m.id}> agora aparece como **${novo}**.` : `✅ Tirei o apelido de <@${m.id}>.`, ...semPing });
+}
+async function corrigirApelidos(i, ctx, lista) {
+  let n = 0; let falhas = 0; return ctx.comTrava(i.guildId, 'correção de apelidos', async () => {
+    for (const x of lista) { const m = i.guild.members.cache.get(x.id); if (!m || m.displayName !== x.antes || barrarApelido(i, m)) continue; await m.setNickname(x.novo, `Nome difícil de ler, por ${i.user.tag}`).then(() => { n++; }, () => { falhas++; }); }
+    if (n) await ctx.log(i.guild, 'Apelidos corrigidos', `**Quantos:** ${n}\n**Por:** <@${i.user.id}>`); return i.editReply(`✅ ${n} ${n === 1 ? 'nome corrigido' : 'nomes corrigidos'}.${falhas ? ` ⚠️ Falhei com ${falhas}.` : ''}`);
+  });
+}
+
+// ---- banidos ----
+async function comandoBanidos(i, ctx) {
+  exigir(ctx, i.member, 'BanMembers'); const busca = i.options.getString('buscar')?.trim().toLowerCase(); const todos = []; let after;
+  for (let k = 0; k < 10; k++) { const l = await i.guild.bans.fetch({ limit: 1000, cache: false, ...(after ? { after } : {}) }); todos.push(...l.values()); if (l.size < 1000) break; after = l.lastKey(); }
+  const lista = todos.filter((b) => !busca || b.user.id === busca || b.user.username.toLowerCase().includes(busca) || b.user.globalName?.toLowerCase().includes(busca) || b.reason?.toLowerCase().includes(busca)).sort((a, b) => (BigInt(a.user.id) < BigInt(b.user.id) ? 1 : -1)).map((b) => ({ id: b.user.id, nome: b.user.username, motivo: b.reason }));
+  if (!lista.length) return i.editReply(busca ? 'Nenhum banido com isso no nome, no ID ou no motivo.' : 'Ninguém está banido.'); const id = guardar(ctx, { autor: i.user.id, guild: i.guildId, lista, busca, limite: todos.length >= 10_000 }, 14 * MIN); return i.editReply(telaBanidos(ctx, id, pendentes.get(id), 0));
+}
+const codigo = (t) => `\`${String(t).replaceAll('`', "'")}\``;
+function telaBanidos(ctx, id, p, pagina, aviso) {
+  const pags = Math.max(1, Math.ceil(p.lista.length / 10)); const k = Math.min(Math.max(0, pagina), pags - 1); const l = p.lista.slice(k * 10, k * 10 + 10); const prazo = new Map(ctx.db.all("SELECT usuario, expira_em FROM temporarias WHERE guild = ? AND tipo = 'ban'", p.guild).map((x) => [x.usuario, x.expira_em])); p.pagina = k;
+  return { content: '', ...semPing, embeds: [ctx.embed(`Banidos (${p.lista.length}${p.limite ? '+' : ''})${p.busca ? ` · "${cortar(p.busca, 40)}"` : ''}`, `${aviso ? `${aviso}\n\n` : ''}${l.map((b) => `**${codigo(cortar(b.nome, 40))}** · ${codigo(b.id)}${prazo.get(b.id) ? ` · sai ${quando(prazo.get(b.id), 'R')}` : ''}\n${cortar((b.motivo ?? 'sem motivo').replace(/\s+/g, ' '), 150)}`).join('\n') || 'Ninguém mais aqui.'}\n\n-# Página ${k + 1} de ${pags}`)],
+    components: [...(l.length ? [linha(new StringSelectMenuBuilder().setCustomId(`mo:bs:${id}`).setPlaceholder('Escolha quem desbanir').addOptions(l.map((b) => ({ value: b.id, label: cortar(b.nome, 100), description: cortar(b.motivo ?? 'sem motivo', 100) }))))] : []), linha(botao(`mo:bp:${id}:a`, '◀').setDisabled(k <= 0), botao(`mo:bp:${id}:d`, '▶').setDisabled(k >= pags - 1))] };
+}
+async function componenteBanidos(i, ctx, acao, id, extra) {
+  exigir(ctx, i.member, 'BanMembers'); const p = espiar(ctx, id, i); if (!p?.lista) return i.update({ content: 'Esta lista expirou. Use `/banidos` de novo.', embeds: [], components: [] });
+  if (acao === 'bp') return i.update(telaBanidos(ctx, id, p, p.pagina + (extra === 'd' ? 1 : -1)));
+  if (acao === 'bs') { const b = p.lista.find((x) => x.id === i.values[0]); if (!b) return i.update(telaBanidos(ctx, id, p, p.pagina)); return i.showModal(new ModalBuilder().setCustomId(`mo:bd:${id}:${b.id}`).setTitle(cortar(`Desbanir ${b.nome}`, 45)).addComponents(linha(new TextInputBuilder().setCustomId('motivo').setLabel('Por que desbanir?').setStyle(TextInputStyle.Short).setMaxLength(400).setRequired(true)))); }
+  if (extra === i.user.id) throw new Error('Você não pode retirar uma punição sua.'); const motivo = textoObrigatorio(i.fields.getTextInputValue('motivo')); await i.deferUpdate(); const r = await ctx.retirar(i.guild, extra, 'ban', i.member, motivo); const sumiu = r.ok || /unknown ban/i.test(r.erro); if (sumiu) p.lista = p.lista.filter((x) => x.id !== extra);
+  return i.editReply(telaBanidos(ctx, id, p, p.pagina, r.ok ? `✅ <@${extra}> desbanido (caso #${r.caso}).` : sumiu ? 'Essa pessoa já não estava banida.' : `⚠️ Não consegui: ${r.erro}.`));
+}
+
+// ---- modo lento e voz ----
+async function comandoLento(i, ctx) {
+  const canal = i.options.getChannel('canal') ?? i.channel; exigir(ctx, i.member, 'ManageChannels', canal);
+  if (typeof canal.setRateLimitPerUser !== 'function' || canal.type === ChannelType.GuildAnnouncement) throw new Error('Esse tipo de canal não tem modo lento.');
+  if (!canal.permissionsFor(i.guild.members.me)?.has([P.ViewChannel, P.ManageChannels])) throw new Error(`Preciso de Ver canal e Gerenciar canais em ${canal}.`);
+  const t = i.options.getString('tempo').trim().toLowerCase(); const seg = /^(0|desligar|desligado|off|nao|não)$/.test(t) ? 0 : /^\d{1,5}$/.test(t) ? Number(t) : (lerDuracao(t) ?? NaN) / 1000;
+  if (!(seg >= 0 && seg <= 21600)) throw new Error('Tempo inválido. Use de `1s` a `6h`, ou `0` para desligar.');
+  await canal.setRateLimitPerUser(seg, `Modo lento por ${i.user.tag}`);
+  await ctx.log(i.guild, 'Modo lento', `**Canal:** ${canal}\n**Espera:** ${seg ? textoDuracao(seg * 1000) : 'desligada'}\n**Por:** <@${i.user.id}>`);
+  return i.editReply(seg ? `🐢 Modo lento em ${canal}: uma mensagem a cada **${textoDuracao(seg * 1000)}** por pessoa.` : `✅ Modo lento desligado em ${canal}.`);
+}
+async function comandoVoz(i, ctx) {
+  const sub = i.options.getSubcommand(); const { guild } = i; const mudo = ['mutar', 'desmutar'].includes(sub); const perm = mudo ? 'MuteMembers' : 'MoveMembers'; const eu = guild.members.me;
+  exigir(ctx, i.member, perm); if (!eu.permissions.has(P[perm])) throw new Error(`Falta no meu cargo a permissão **${NOME_PERM[perm]}**.`);
+  const motivo = i.options.getString('motivo')?.trim() || null; const razao = cortar(`${i.user.tag}: ${motivo ?? 'comando de voz'}`, 480); const destino = i.options.getChannel('para');
+  if (destino) for (const [m, quem] of [[i.member, 'Você não tem'], [eu, 'Não tenho']]) if (!destino.permissionsFor(m)?.has([P.ViewChannel, P.Connect])) throw new Error(`${quem} acesso a ${destino}.`);
+  const registrar = (t, l) => ctx.log(guild, t, `${l}\n**Por:** <@${i.user.id}>${motivo ? `\n**Motivo:** ${motivo}` : ''}`);
+  if (sub === 'mover-todos') {
+    const de = i.options.getChannel('de'); if (de.id === destino.id) throw new Error('Escolha duas salas diferentes.'); exigir(ctx, i.member, perm, de);
+    const gente = [...de.members.values()]; if (!gente.length) return i.editReply(`Não há ninguém em ${de}.`); let n = 0; let falhas = 0;
+    for (const m of gente) await m.voice.setChannel(destino, razao).then(() => { n++; }, () => { falhas++; });
+    if (n) await registrar('Sala de voz movida', `**De:** ${de}\n**Para:** ${destino}\n**Pessoas:** ${n}`);
+    return i.editReply(`✅ ${n} ${n === 1 ? 'pessoa movida' : 'pessoas movidas'} para ${destino}.${falhas ? ` ⚠️ Falhei com ${falhas}.` : ''}`);
+  }
+  const m = i.options.getMember('usuario'); if (!m) throw new Error('Essa pessoa não está no servidor.'); const atual = m.voice?.channel; if (!atual) throw new Error('Essa pessoa não está em nenhuma sala de voz.');
+  exigir(ctx, i.member, perm, atual);
+  if (m.id !== i.user.id && i.user.id !== guild.ownerId && (m.id === guild.ownerId || m.roles.highest.comparePositionTo(i.member.roles.highest) >= 0)) throw new Error('O cargo dessa pessoa é igual ou maior que o seu.');
+  if (sub === 'mover') await m.voice.setChannel(destino, razao); else if (sub === 'desconectar') await m.voice.disconnect(razao); else await m.voice.setMute(sub === 'mutar', razao);
+  const feito = { mover: `foi para ${destino}`, desconectar: 'saiu da sala', mutar: 'não pode falar em nenhuma sala até alguém usar `/voz desmutar`', desmutar: 'pode falar de novo' }[sub];
+  await registrar({ mover: 'Pessoa movida de sala', desconectar: 'Pessoa desconectada da voz', mutar: 'Microfone fechado pela equipe', desmutar: 'Microfone liberado pela equipe' }[sub], `**Pessoa:** <@${m.id}> (\`${m.id}\`)\n**Sala:** ${atual}${sub === 'mover' ? ` → ${destino}` : ''}`);
+  return i.editReply({ content: `✅ <@${m.id}> ${feito}.`, ...semPing });
 }
 
 // ---- trancar ----
@@ -306,8 +487,8 @@ async function trancarVarios(i, ctx, canais, abrir, motivo, onde) {
       try { if (abrir ? await destrancarCanal(ctx, c, motivo, true) : await trancarCanal(ctx, c, motivo, i.user.id)) feitos++; else ja++; } catch (e) { falhas.push(`${c}: ${e.message}`); }
     }
     if (feitos) await ctx.log(i.guild, abrir ? 'Canais destrancados' : 'Canais trancados', `**Onde:** ${onde}\n**Por:** <@${i.user.id}>\n**Canais:** ${feitos}\n**Motivo:** ${motivo}`, abrir ? 'ok' : 'aviso');
-    return i.editReply({ embeds: [], components: [], ...semPing, content: cortar([`${abrir ? '🔓' : '🔒'} ${feitos} ${feitos === 1 ? 'canal' : 'canais'} ${abrir ? 'com as permissões de antes' : 'trancados'}.`,
-      ja && `${ja} já ${ja === 1 ? 'estava' : 'estavam'} ${abrir ? 'sem tranca' : 'trancados'}.`, pulados && `${pulados} pulados (verificação ou equipe).`, falhas.length && `⚠️ Falhas em ${falhas.length}: ${falhas.slice(0, 5).join('; ')}. Tente de novo.`, !abrir && feitos && 'Use /destrancar para voltar ao normal.'].filter(Boolean).join('\n'), 1900) });
+    return i.editReply({ embeds: [], components: [], ...semPing, content: cortar([`${abrir ? '🔓' : '🔒'} ${feitos} ${feitos === 1 ? 'canal' : 'canais'} ${abrir ? 'com as permissões de antes' : feitos === 1 ? 'trancado' : 'trancados'}.`,
+      ja && `${ja} já ${ja === 1 ? 'estava' : 'estavam'} ${abrir ? 'sem tranca' : ja === 1 ? 'trancado' : 'trancados'}.`, pulados && `${pulados} pulados (verificação ou equipe).`, falhas.length && `⚠️ Falhas em ${falhas.length}: ${falhas.slice(0, 5).join('; ')}. Tente de novo.`, !abrir && feitos && 'Use /destrancar para voltar ao normal.'].filter(Boolean).join('\n'), 1900) });
   });
 }
 async function comandoTranca(i, ctx, abrir) {
@@ -450,8 +631,10 @@ async function decidirDenuncia(i, ctx, acao, id, motivo) {
 const cmd = (nome, desc) => new SlashCommandBuilder().setName(nome).setDescription(desc);
 const oUsuario = (desc = 'Pessoa (aceita ID de quem já saiu)') => (o) => o.setName('usuario').setDescription(desc).setRequired(true);
 const oMotivo = (obrigatorio = true) => (o) => o.setName('motivo').setDescription('Motivo').setRequired(obrigatorio).setMaxLength(1000);
-const oDuracao = (desc) => (o) => o.setName('duracao').setDescription(desc).setMaxLength(10);
+const oDuracao = (desc) => (o) => o.setName('duracao').setDescription(desc).setMaxLength(20);
 const oApagar = (o) => o.setName('apagar').setDescription('Apagar mensagens recentes da pessoa').addChoices({ name: 'Não apagar', value: 0 }, { name: 'Última hora', value: 3600 }, { name: 'Últimas 24 horas', value: 86400 }, { name: 'Últimos 7 dias', value: 604800 });
+const oCanais = (s, desc) => { for (const n of ['canal', 'canal2', 'canal3', 'canal4', 'canal5']) s.addChannelOption((o) => o.setName(n).setDescription(n === 'canal' ? desc : 'Mais um canal').addChannelTypes(...TIPOS_LIMPAR)); return s; };
+const oSala = (nome, desc) => (o) => o.setName(nome).setDescription(desc).setRequired(true).addChannelTypes(ChannelType.GuildVoice, ChannelType.GuildStageVoice);
 const oNumero = (o) => o.setName('numero').setDescription('Número do caso').setRequired(true).setMinValue(1);
 const PUNIR = { avisar: 'aviso', silenciar: 'timeout', expulsar: 'kick', banir: 'ban', softban: 'softban', quarentena: 'quarentena', 'menor-de-idade': 'ban' };
 const lerId = (t) => { const id = /^\s*(?:<@!?)?(\d{17,20})>?\s*$/.exec(t ?? '')?.[1]; if (!id) throw new Error('Use o ID da pessoa (17 a 20 números).'); return id; };
@@ -499,7 +682,7 @@ const comandos = [
     if (tipo === 'timeout' && !(i.options.getMember('usuario')?.communicationDisabledUntilTimestamp > ctx.agora()) && !ctx.db.get("SELECT 1 AS x FROM temporarias WHERE guild = ? AND usuario = ? AND tipo = 'timeout'", i.guildId, id)) throw new Error('Essa pessoa não está silenciada.');
     const r = await ctx.retirar(i.guild, id, tipo, i.member, motivo);
     if (!r.ok) throw new Error(/unknown ban/i.test(r.erro) ? 'Essa pessoa não está banida.' : `Não foi possível: ${r.erro}.`);
-    return i.editReply({ content: `✅ Caso **#${r.caso}** · ${ctx.NOME_TIPO[tipo]} retirado(a) de <@${id}>.`, ...semPing });
+    return i.editReply({ content: `✅ Caso **#${r.caso}** · ${ctx.NOME_TIPO[tipo]} retirado(a) de <@${id}>.${r.aviso ? `\n⚠️ ${r.aviso}` : ''}`, ...semPing });
   } },
   { dados: cmd('historico', 'Casos e notas de uma pessoa').addUserOption(oUsuario()), permissao: 'staff', executar: (i, ctx) => i.editReply(telaHistorico(ctx, i.guildId, i.options.getUser('usuario').id, 0)) },
   { dados: cmd('caso', 'Vê ou corrige um caso')
@@ -536,16 +719,30 @@ const comandos = [
     return i.editReply({ content: `✅ Nota guardada sobre <@${u}>. A pessoa não foi avisada.`, ...semPing });
   } },
   { dados: cmd('limpar', 'Apaga mensagens em lote')
-    .addSubcommand((s) => s.setName('canal').setDescription('Apaga mensagens de um canal, com filtros')
-      .addIntegerOption((o) => o.setName('quantidade').setDescription('Quantas apagar (olho até 1000 mensagens)').setRequired(true).setMinValue(1).setMaxValue(500))
+    .addSubcommand((s) => oCanais(s.setName('canal').setDescription('Apaga as últimas mensagens de um canal ou de vários, com filtros')
+      .addIntegerOption((o) => o.setName('quantidade').setDescription('Quantas apagar em cada canal').setRequired(true).setMinValue(1).setMaxValue(500))
       .addUserOption((o) => o.setName('usuario').setDescription('Só desta pessoa'))
       .addStringOption((o) => o.setName('texto').setDescription('Só as que contêm este texto').setMaxLength(100))
       .addBooleanOption((o) => o.setName('so_bots').setDescription('Só de bots')).addBooleanOption((o) => o.setName('so_anexos').setDescription('Só com anexos')).addBooleanOption((o) => o.setName('so_links').setDescription('Só com links'))
-      .addStringOption((o) => o.setName('periodo').setDescription('Só as recentes. Ex.: 30m, 2h, 7d').setMaxLength(10))
-      .addBooleanOption((o) => o.setName('incluir_fixadas').setDescription('Apagar também as fixadas'))
-      .addChannelOption((o) => o.setName('canal').setDescription('Canal (padrão: este)').addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildVoice, ChannelType.GuildStageVoice, ChannelType.PublicThread, ChannelType.PrivateThread, ChannelType.AnnouncementThread)))
-    .addSubcommand((s) => s.setName('usuario').setDescription('Apaga as mensagens recentes de uma pessoa em todos os canais').addUserOption(oUsuario()).addStringOption((o) => o.setName('periodo').setDescription('Padrão: 1d. Máximo: 14 dias').setMaxLength(10))),
-  permissao: 'staff', executar: (i, ctx) => (i.options.getSubcommand() === 'canal' ? limparCanal(i, ctx) : limparUsuario(i, ctx)) },
+      .addStringOption((o) => o.setName('periodo').setDescription('Só as recentes. Ex.: 30m, 2h, 7d').setMaxLength(20))
+      .addBooleanOption((o) => o.setName('incluir_fixadas').setDescription('Apagar também as fixadas')), 'Canal (padrão: este)'))
+    .addSubcommand((s) => oCanais(s.setName('usuario').setDescription('Apaga as últimas mensagens de uma pessoa, em todos os canais ou só em alguns').addUserOption(oUsuario())
+      .addIntegerOption((o) => o.setName('quantidade').setDescription('Só as últimas tantas, somando os canais').setMinValue(1).setMaxValue(500))
+      .addStringOption((o) => o.setName('periodo').setDescription('Padrão: 1d, ou 14 dias se você der a quantidade').setMaxLength(20)), 'Só neste canal (padrão: todos)'))
+    .addSubcommand((s) => s.setName('painel').setDescription('Escolha até 25 canais, pessoas e filtros, e veja quantas são antes de apagar')),
+  permissao: 'staff', executar(i, ctx) {
+    const sub = i.options.getSubcommand(); if (sub !== 'painel') return sub === 'canal' ? limparCanal(i, ctx) : limparUsuario(i, ctx);
+    exigir(ctx, i.member, 'ManageMessages'); const p = { canais: TIPOS_LIMPAR.includes(i.channel?.type) ? [i.channel.id] : [], usuarios: [], filtros: [], quantidade: 50, periodo: null, periodoTxt: '', texto: null, autor: i.user.id, guild: i.guildId };
+    const id = guardar(ctx, p, 14 * MIN); return i.editReply(telaLimpar(ctx, id, pendentes.get(id)));
+  } },
+  { dados: cmd('lento', 'Liga, muda ou desliga o modo lento de um canal').addStringOption((o) => o.setName('tempo').setDescription('Espera entre mensagens: 5s, 1m, 2h. Use 0 para desligar').setRequired(true).setMaxLength(20))
+    .addChannelOption((o) => o.setName('canal').setDescription('Canal (padrão: este)').addChannelTypes(ChannelType.GuildText, ChannelType.GuildVoice, ChannelType.GuildStageVoice, ChannelType.GuildForum, ChannelType.GuildMedia, ChannelType.PublicThread, ChannelType.PrivateThread)), permissao: 'staff', executar: comandoLento },
+  { dados: cmd('voz', 'Move, desconecta ou fecha o microfone de quem está em call')
+    .addSubcommand((s) => s.setName('mover').setDescription('Leva uma pessoa para outra sala').addUserOption(oUsuario('Pessoa em call')).addChannelOption(oSala('para', 'Sala de destino')).addStringOption(oMotivo(false)))
+    .addSubcommand((s) => s.setName('mover-todos').setDescription('Leva todos de uma sala para outra').addChannelOption(oSala('de', 'Sala de origem')).addChannelOption(oSala('para', 'Sala de destino')).addStringOption(oMotivo(false)))
+    .addSubcommand((s) => s.setName('desconectar').setDescription('Tira uma pessoa da call').addUserOption(oUsuario('Pessoa em call')).addStringOption(oMotivo(false)))
+    .addSubcommand((s) => s.setName('mutar').setDescription('Fecha o microfone de uma pessoa').addUserOption(oUsuario('Pessoa em call')).addStringOption(oMotivo(false)))
+    .addSubcommand((s) => s.setName('desmutar').setDescription('Libera o microfone de uma pessoa').addUserOption(oUsuario('Pessoa em call')).addStringOption(oMotivo(false))), permissao: 'staff', executar: comandoVoz },
   ...[false, true].map((abrir) => ({ dados: cmd(abrir ? 'destrancar' : 'trancar', abrir ? 'Devolve as permissões de antes da tranca' : 'Deixa canais só para leitura, guardando as permissões atuais')
     .addSubcommand((s) => s.setName('canal').setDescription('Um canal').addStringOption(oMotivo(!abrir)).addChannelOption((o) => o.setName('canal').setDescription('Canal (padrão: este)').addChannelTypes(...TRANCAVEIS)))
     .addSubcommand((s) => { s.setName('categoria').setDescription('Todos os canais de uma categoria').addChannelOption((o) => o.setName('categoria').setDescription('Categoria').setRequired(true).addChannelTypes(ChannelType.GuildCategory)).addStringOption(oMotivo(!abrir)); return s; })
@@ -560,8 +757,17 @@ const comandos = [
     const por = new Map();
     for (const l of linhas) { const x = por.get(l.autor) ?? { total: 0, anulados: 0, tipos: [] }; x.total += l.t; x.anulados += l.a; x.tipos.push(`${ctx.NOME_TIPO[l.tipo] ?? l.tipo} ${l.t}`); por.set(l.autor, x); }
     const texto = [...por].sort((a, b) => b[1].total - a[1].total).slice(0, 25).map(([id, x]) => `<@${id}> · **${x.total}**${x.anulados ? ` (${x.anulados} anulados)` : ''}\n${x.tipos.join(' · ')}`).join('\n');
-    return i.editReply({ embeds: [ctx.embed(`Ações da equipe · últimos ${textoDuracao(periodo)}`, texto || 'Nenhuma ação registrada.')], ...semPing });
+    return i.editReply(await ctx.emImagem(i, { embeds: [ctx.embed(`Ações da equipe · últimos ${textoDuracao(periodo)}`, texto || 'Nenhuma ação registrada.')], ...semPing }, { icone: 'escudo' }));
   } },
+  { dados: cmd('apelido', 'Muda, tira ou corrige apelidos')
+    .addSubcommand((s) => s.setName('mudar').setDescription('Dá um apelido').addUserOption(oUsuario('Membro')).addStringOption((o) => o.setName('apelido').setDescription('Até 32 letras').setRequired(true).setMaxLength(32)))
+    .addSubcommand((s) => s.setName('limpar').setDescription('Volta ao nome normal').addUserOption(oUsuario('Membro')))
+    .addSubcommand((s) => s.setName('corrigir').setDescription('Troca letras enfeitadas por letras comuns').addUserOption(oUsuario('Membro')))
+    .addSubcommand((s) => s.setName('corrigir-todos').setDescription('Acha os nomes difíceis de ler e corrige, com confirmação')), permissao: 'staff', executar: comandoApelido },
+  { dados: cmd('banidos', 'Lista os banidos, com busca e botão para desbanir').addStringOption((o) => o.setName('buscar').setDescription('Nome, ID ou parte do motivo').setMaxLength(60)), permissao: 'staff', executar: comandoBanidos },
+  { dados: new ContextMenuCommandBuilder().setName('Punir').setType(ApplicationCommandType.User), permissao: 'staff', executar: (i, ctx) => i.editReply(telaPunir(ctx, i, i.targetUser.id)) },
+  { dados: new ContextMenuCommandBuilder().setName('Ver histórico').setType(ApplicationCommandType.User), permissao: 'staff', executar: (i, ctx) => i.editReply(telaHistorico(ctx, i.guildId, i.targetUser.id, 0)) },
+  { dados: new ContextMenuCommandBuilder().setName('Apagar daqui para baixo').setType(ApplicationCommandType.Message), permissao: 'staff', executar: apagarDaqui },
   { dados: new ContextMenuCommandBuilder().setName('Denunciar mensagem').setType(ApplicationCommandType.Message), permissao: 'todos', semDefer: true, async executar(i, ctx) {
     const m = i.targetMessage; const anexos = [...(m.attachments?.values() ?? [])].map((a) => `[anexo: ${a.name}]`);
     return abrirDenuncia(i, ctx, { alvo: m.webhookId ? null : m.author.id, canal: m.channelId, mensagem: m.id, trecho: cortar([m.content, ...anexos].filter(Boolean).join('\n') || '[sem texto]', 1000) });
@@ -611,6 +817,10 @@ CREATE INDEX IF NOT EXISTS casos_autor ON casos (guild, autor, criado_em);`,
     if (acao === 'dn') return receberDenuncia(i, ctx, a);
     exigir(ctx, i.member);
     if (acao === 'nao') { resgatar(ctx, a, i); return i.update({ content: 'Cancelado.', embeds: [], components: [] }); }
+    if (acao === 'l') return painelLimpar(i, ctx, a, b);
+    if (['bp', 'bs', 'bd'].includes(acao)) return componenteBanidos(i, ctx, acao, a, b);
+    if (acao === 'pu') return modalPunir(i, ctx, a, b);
+    if (acao === 'pm') return enviarPunir(i, ctx, a, b);
     if (acao === 'h') return i.update(telaHistorico(ctx, i.guildId, a, Number(b)));
     if (acao === 'n') return i.update(telaNotas(ctx, i.guildId, a, Number(b)));
     if (acao === 'r') return decidirDenuncia(i, ctx, a, b);
@@ -618,6 +828,7 @@ CREATE INDEX IF NOT EXISTS casos_autor ON casos (guild, autor, criado_em);`,
     if (acao !== 'ok') return undefined;
     const p = resgatar(ctx, a, i);
     if (!p) return i.update({ content: 'Confirmação expirada. Use o comando de novo.', embeds: [], components: [] });
+    if (p.tipo === 'apelidos') { exigir(ctx, i.member, 'ManageNicknames'); await i.update({ content: 'Corrigindo…', embeds: [], components: [] }); return corrigirApelidos(i, ctx, p.lista); }
     if (p.tipo === 'menor') {
       exigir(ctx, i.member, 'BanMembers');
       await i.update({ content: 'Trabalhando…', embeds: [], components: [] });

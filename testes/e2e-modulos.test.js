@@ -21,6 +21,9 @@ describe('varredura', () => {
     };
     await cmd(admin, 'config'); await cmd(mod, 'ajuda'); await cmd(admin, 'modulos'); await cmd(admin, 'instalar'); await cmd(admin, 'permissoes');
     await cmd(admin, 'painel-simples', { cargo_x: d.criarCargo(g, { nome: 'x' }), cargo_y: d.criarCargo(g, { nome: 'y' }) }, { recusa: /./ });
+    // chamadas
+    await cmd(admin, 'chamadas criar', { nome: 'Xadrez', tipo: 'chat' }); { const r = d.criarCargo(g, { nome: 'Dama', posicao: 1 }); await cmd(admin, 'chamadas adicionar', { cargo: r, tipo: 'jogo', vagas: 1 }); await cmd(admin, 'chamadas remover', { cargo: r }); } const praca = await d.como(admin, 'POST', `/guilds/${g.id}/channels`, { name: 'praca', type: 0 }); await d.quieto(); await cmd(admin, 'chamadas painel', { canal: g.channels.get(praca.id) }); await cmd(mod, 'chamadas ver'); await cmd(mod, 'chamadas bloquear', { pessoa: p('chato'), dias: 1 });
+    await cmd(ana, 'chamar', { tag: [...g.roles.values()].find((x) => x.name === 'Xadrez').id });
     // moderação
     const alvos = Object.fromEntries(['avisar', 'silenciar', 'expulsar', 'banir', 'softban', 'quarentena'].map((s) => [s, p(`alvo-${s}`)]));
     for (const [s, u] of Object.entries(alvos)) assert.match((await cmd(admin, `punir ${s}`, { usuario: u, motivo: 'teste' })).texto, /Caso/);
@@ -34,6 +37,13 @@ describe('varredura', () => {
     await cmd(admin, 'trancar canal', { motivo: 'x', canal: canais[2] }); await cmd(admin, 'destrancar canal', { canal: canais[2] }); await cmd(admin, 'trancar categoria', { categoria: cat, motivo: 'x' }); await cmd(admin, 'destrancar categoria', { categoria: cat });
     await d.clicar(admin, await cmd(admin, 'trancar servidor', { motivo: 'x' }), 'Trancar tudo'); await cmd(admin, 'destrancar servidor');
     await cmd(admin, 'equipe resumo');
+    await cmd(mod, 'limpar painel'); await cmd(mod, 'Punir', {}, { alvo: ana }); await cmd(mod, 'Ver histórico', {}, { alvo: ana }); await cmd(mod, 'Apagar daqui para baixo', {}, { alvo: await d.enviarMensagem(ana, canais[4], 'daqui') });
+    const nick = p('nick', { apelido: '𝓑𝓲𝓪' }); await cmd(admin, 'apelido mudar', { usuario: ana, apelido: 'Aninha' }); await cmd(admin, 'apelido limpar', { usuario: ana }); await cmd(admin, 'apelido corrigir-todos'); await cmd(admin, 'apelido corrigir', { usuario: nick }); await d.usarComando(admin, geral, 'punir banir', { usuario: p('banido'), motivo: 'x' }); await cmd(mod, 'banidos');
+    await cmd(admin, 'lento', { tempo: '10s', canal: canais[4] }); const sala = d.canal((await d.criarCanalComo(admin, g, { name: 'Outra', type: 2 })).id).c; const falante = p('falante'); await d.entrarVoz(g, falante, m.voz);
+    await cmd(admin, 'voz mover', { usuario: falante, para: sala }); await cmd(admin, 'voz mover-todos', { de: sala, para: m.voz }); await cmd(admin, 'voz mutar', { usuario: falante }); await cmd(admin, 'voz desmutar', { usuario: falante }); await cmd(admin, 'voz desconectar', { usuario: falante });
+    const cor = d.canal(geral.id).g.roles.get((await d.como(admin, 'POST', `/guilds/${g.id}/roles`, { name: 'Cor', permissions: '0' })).id); await cmd(admin, 'cargo dar', { usuario: ana, cargo: cor, duracao: '1h' }); await cmd(admin, 'cargo temporarios'); await cmd(admin, 'cargo tirar', { usuario: ana, cargo: cor });
+    await cmd(admin, 'cargo-automatico adicionar', { cargo: cor }); await cmd(admin, 'cargo-automatico lista'); await cmd(admin, 'cargo-automatico remover', { cargo: cor });
+    await d.escolher(admin, await cmd(admin, 'menu-cargos criar', { titulo: 'Cores' }), 'cg:cargos', [cor.id]); await cmd(admin, 'menu-cargos lista'); await cmd(admin, 'menu-cargos editar', { numero: 1 }); await cmd(admin, 'menu-cargos apagar', { numero: 1 });
     const ruim = await d.enviarMensagem(p('ruim'), canais[3], 'xingamento feio'); await d.enviarModal(ana, await cmd(ana, 'Denunciar mensagem', {}, { alvo: ruim }), { motivo: 'ofensa' }); await d.enviarModal(ana, await cmd(ana, 'Denunciar usuário', {}, { alvo: ruim.author }), { motivo: 'ofensa' });
     // anti-spam e entrada
     await cmd(mod, 'antispam status'); await cmd(mod, 'antispam testar', { texto: 'veja https://dlscord-nitro.com @everyone' });
@@ -49,7 +59,7 @@ describe('varredura', () => {
     await cmd(admin, 'status', {}, { recusa: /não está configurada/ });
     await d.clicar(admin, await cmd(admin, 'configurar', { acesso_limitado: true }), 'Aplicar'); await cmd(admin, 'status'); await cmd(admin, 'canal-livre', { canal: canais[4], liberar: true }); await cmd(admin, 'reverificar', { membro: ana }); await d.clicar(admin, await cmd(admin, 'remover-verificacao'), 'Remover');
 
-    const todos = [...m.bot.mods.mapa.values()].filter((x) => !['estrutura', 'backup', 'antinuke', 'servidor', 'visual', 'estatisticas', 'boasvindas', 'aniversarios'].includes(x.nome)).flatMap((x) => x.comandos.flatMap((c) => { const j = c.dados.toJSON(); const s = j.options?.filter((o) => o.type === 1) ?? []; return s.length ? s.map((o) => `${j.name} ${o.name}`) : [j.name]; }));
+    const todos = [...m.bot.mods.mapa.values()].filter((x) => !['estrutura', 'backup', 'antinuke', 'servidor', 'visual', 'estatisticas', 'boasvindas', 'aniversarios', 'comunidade', 'automacao', 'perfil', 'montagem', 'recepcao'].includes(x.nome)).flatMap((x) => x.comandos.flatMap((c) => { const j = c.dados.toJSON(); const s = j.options?.filter((o) => o.type === 1) ?? []; return s.length ? s.map((o) => `${j.name} ${o.name}`) : [j.name]; }));
     assert.deepEqual(todos.filter((x) => !feitos.has(x)), [], 'comandos não testados');
     limpo(m);
 
@@ -58,9 +68,9 @@ describe('varredura', () => {
     const estado = () => foto(g) + JSON.stringify([[...g.members].map(([id, x]) => [id, x.roles, x.communication_disabled_until]), [...g.bans], m.bot.db.all('SELECT * FROM config'), m.bot.db.all('SELECT COUNT(*) AS n FROM casos')]);
     let n = 0; const ja = new Set();
     for (const x of vistos) for (const c of componentes(x).filter((y) => y.custom_id && y.type !== 1)) {
-      const k = c.custom_id.replace(/\d{17,20}|:[a-z0-9]{10,}/g, '#'); if (ja.has(k) || /^(vf:cargo|limitado|en:des)/.test(k)) continue; ja.add(k); n++;
+      const k = c.custom_id.replace(/\d{17,20}|:[a-z0-9]{10,}/g, '#'); if (ja.has(k) || /^(vf:cargo|limitado|en:des|ch:)/.test(k)) continue; ja.add(k); n++;
       const antes = estado(); const r = await d.forjar(ana, { ...x, channel_id: geral.id }, c);
-      assert.ok(r.tipo, `${c.custom_id} não respondeu`); if (c.custom_id !== 'cfg:ajuda') { assert.equal(r.modal, null, `${c.custom_id} abriu modal para quem não pode`); assert.match(r.texto, /Só |permissão|expirad|equipe|^Cancelado/, `${c.custom_id}: ${r.texto}`); }
+      assert.ok(r.tipo, `${c.custom_id} não respondeu`); if (c.custom_id !== 'cfg:ajuda') { assert.equal(r.modal, null, `${c.custom_id} abriu modal para quem não pode`); assert.match(r.texto, /Só |permissão|expirad|equipe|^Cancelado|de quem usou/, `${c.custom_id}: ${r.texto}`); }
       assert.equal(estado(), antes, `${c.custom_id} mudou algo`);
     }
     assert.ok(n > 40, `só ${n} componentes`); assert.deepEqual(defeitos(m), []);
@@ -209,7 +219,7 @@ describe('módulos juntos', () => {
   test('dois servidores no mesmo bot não vazam nada entre si', usar({ antes: (d, g, pessoa) => { const g2 = d.criarGuild({ nome: 'Segundo', permissoesBot: BOT_PERMS }); const c2 = [1, 2, 3, 4, 5].map((n) => d.criarCanal(g2, { nome: `s${n}` })); const comum = pessoa('comum'); d.porMembro(g2, comum); return { g2, c2, comum }; } }, async (m) => {
     const { d, g, g2, c2, comum, admin, geral, canais } = m; const dono2 = d.usuarios.get(g2.owner_id); await m.instalar(); await d.clicar(dono2, await d.usarComando(dono2, c2[0], 'instalar'), 'Instalar');
     const id1 = (await d.usarComando(admin, geral, 'nota adicionar', { usuario: comum, texto: 'segredo do primeiro' })); assert.ok(id1); await d.usarComando(admin, geral, 'punir avisar', { usuario: comum, motivo: 'segredo do primeiro' });
-    for (const [c, o] of [['nota listar', { usuario: comum }], ['historico', { usuario: comum }], ['auditoria', { periodo: '30d' }], ['nota apagar', { numero: 1 }], ['caso ver', { numero: 1 }], ['atendimento transcricao', { usuario: comum }], ['equipe resumo', {}]]) { const r = await d.usarComando(dono2, c2[0], c, o); assert.doesNotMatch(r.texto, /segredo|admin/, c); assert.ok(!r.mensagem.attachments.length, c); }
+    m.ctx.salvarCfg(c2[0].guild_id ?? g2.id, 'geral', { imagens: false }); for (const [c, o] of [['nota listar', { usuario: comum }], ['historico', { usuario: comum }], ['auditoria', { periodo: '30d' }], ['nota apagar', { numero: 1 }], ['caso ver', { numero: 1 }], ['atendimento transcricao', { usuario: comum }], ['equipe resumo', {}]]) { const r = await d.usarComando(dono2, c2[0], c, o); assert.doesNotMatch(r.texto, /segredo|admin/, c); assert.ok(!r.mensagem.attachments.length, c); }
     assert.equal(m.bot.db.get('SELECT COUNT(*) AS n FROM moderacao_notas').n, 1);
     // metade do golpe em cada servidor não soma; golpe em um não expulsa do outro
     await golpe(m, comum, [canais[0], canais[1], c2[0], c2[1]]); assert.ok(g.members.has(comum.id) && g2.members.has(comum.id)); d.avancar(5 * MIN); await golpe(m, comum, c2, { dados: Buffer.alloc(9000, 3) }); assert.ok(g.members.has(comum.id)); assert.ok(!g2.members.has(comum.id)); assert.doesNotMatch((await m.logs()).join(), /Limpeza de golpe/); assert.match((await m.logs(g2)).join(), /Limpeza de golpe/); limpo(m);

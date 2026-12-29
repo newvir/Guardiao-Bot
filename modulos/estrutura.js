@@ -230,17 +230,20 @@ function acesso(guild, x, cargosNovos, daCategoria = []) {
   return [...mapa.values()];
 }
 async function criarLote(ctx, guild, itens, motivo, andamento = () => {}) {
-  const criados = []; const erros = []; const avisos = new Set(); const cargos = new Map(); const falhou = new Set(); let n = 0;
+  const criados = []; const erros = []; const avisos = new Set(); const cargos = new Map(); const falhou = new Set(); let n = 0; const adiados = new Set(); let limite = null; // adiados: o Discord pausou a criação, ou dependem de algo que ele pausou
   // Cargo que já apareceu com o mesmo nome (inclusive de uma tentativa anterior) é aproveitado.
   for (const r of guild.roles.cache.values()) cargos.set(chaveNome(simples(r.name)), r.id);
   for (const r of guild.roles.cache.values()) cargos.set(chaveNome(r.name), r.id);
   try {
     for (const x of [...itens].sort((a, b) => (b.que === 'cargo') - (a.que === 'cargo'))) {
       try {
+        if (limite && limite.tipos.has(x.que === 'cargo')) { adiados.add(x); continue; } // não insiste: cada recusa conta contra o bot
         if (x.que === 'cargo') { const r = await guild.roles.create({ name: x.nome, permissions: [], colors: { primaryColor: x.cor }, hoist: Boolean(x.separado), mentionable: Boolean(x.mencionavel), reason: motivo }); cargos.set(x.chave, r.id); criados.push({ t: 'apagarCargo', id: r.id }); }
         else {
+          if (x.cat && adiados.has(x.cat)) { adiados.add(x); continue; }
           if (x.cat && falhou.has(x.cat)) throw new Error('a categoria não foi criada');
           const regras = [...(x.ver ?? []), ...(x.escrever ?? []), ...(x.cat?.ver ?? []), ...(x.cat?.escrever ?? [])];
+          if (limite && regras.some((r) => !r.id && !cargos.has(r.novo))) { adiados.add(x); continue; }
           if (regras.some((r) => !r.id && !cargos.has(r.novo))) throw new Error('um cargo citado não foi criado'); // nunca cria aberto o que deveria ser fechado
           const pai = x.cat ? guild.channels.cache.get(x.cat.id) : null;
           const desejado = acesso(guild, x, cargos, pai ? ctx.excecoes.ler(pai) : []);
@@ -252,10 +255,11 @@ async function criarLote(ctx, guild, itens, motivo, andamento = () => {}) {
           criados.push({ t: 'apagarCanal', id: canal.id });
         }
         if (++n % 10 === 0) await andamento(`Criando… ${n} de ${itens.length}`);
-      } catch (e) { if (x.que === 'categoria') falhou.add(x); erros.push(`${x.nome}: ${e.message}`); if (erros.length >= 40) { erros.push('Parei por excesso de erros.'); break; } }
+      } catch (e) { if (e.name === 'LimiteDiscord') { limite ??= { tipos: new Set(), texto: e.message }; limite.tipos.add(x.que === 'cargo'); adiados.add(x); continue; } if (x.que === 'categoria') falhou.add(x); erros.push(`${x.nome}: ${e.message}`); if (erros.length >= 40) { erros.push('Parei por excesso de erros.'); break; } }
     }
   } finally { guardar(ctx, guild.id, `Criação em lote (${criados.length} itens)`, criados.reverse()); }
-  return { feitos: criados.length, erros, avisos: [...avisos] };
+  if (limite) erros.push(`${limite.texto}. Faltou criar ${adiados.size} de ${itens.length} itens`);
+  return { feitos: criados.length, adiados: adiados.size, erros, avisos: [...avisos] };
 }
 async function clonar(ctx, guild, plano, nome, motivo) {
   const criados = []; const erros = []; const avisos = new Set(plano.avisos);

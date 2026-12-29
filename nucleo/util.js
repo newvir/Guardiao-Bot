@@ -1,15 +1,24 @@
 const MIN = 60_000; const HORA = 60 * MIN; const DIA = 24 * HORA;
 const cortar = (s, n) => { const t = String(s ?? ''); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
-// "10m", "2h", "7d", "2sem", "1a" -> ms. Devolve null se inválido.
+// "30s", "10m", "2h", "7d", "2sem", "1mes", "1a" e combinações como "1d12h" -> ms. Devolve null se inválido.
+const UNIDADES = [[/^s(eg(undos?)?)?$/, 1000], [/^m(in(utos?)?)?$/, MIN], [/^h(oras?)?$/, HORA], [/^d(ias?)?$/, DIA], [/^sem(anas?)?$/, 7 * DIA], [/^m[eê]s(es)?$/, 30 * DIA], [/^a(nos?)?$/, 365 * DIA]];
 function lerDuracao(txt) {
-  const m = /^\s*(\d{1,4})\s*(min|m|h|d|sem|a)\s*$/i.exec(txt ?? '');
-  if (!m || !Number(m[1])) return null;
-  return Number(m[1]) * { m: MIN, min: MIN, h: HORA, d: DIA, sem: 7 * DIA, a: 365 * DIA }[m[2].toLowerCase()];
+  const t = String(txt ?? '').normalize('NFC').toLowerCase().trim();
+  if (!/^(\d{1,4}\s*[a-zê]+\s*(e\s+)?)+$/.test(t) || /\se$/.test(t)) return null;
+  let total = 0;
+  for (const [, n, u] of t.matchAll(/(\d{1,4})\s*([a-zê]+)/g)) { const x = UNIDADES.find(([re]) => re.test(u)); if (!x) return null; total += Number(n) * x[1]; }
+  return total || null;
 }
 function textoDuracao(ms) {
   if (ms == null) return 'permanente';
-  for (const [v, um, varios] of [[365 * DIA, 'ano', 'anos'], [DIA, 'dia', 'dias'], [HORA, 'hora', 'horas'], [MIN, 'minuto', 'minutos']]) {
-    if (ms >= v) { const n = Math.round(ms / v); return `${n} ${n === 1 ? um : varios}`; }
+  // Mostra até duas unidades ("1 hora e 30 minutos"): arredondar para uma só dizia "2 horas" num castigo de 90 minutos.
+  const U = [[365 * DIA, 'ano', 'anos'], [DIA, 'dia', 'dias'], [HORA, 'hora', 'horas'], [MIN, 'minuto', 'minutos'], [1000, 's', 's']];
+  const nome = (n, [, um, varios]) => `${n} ${n === 1 ? um : varios}`;
+  for (let k = 0; k < U.length - 1; k++) {
+    const menor = U[k + 1][0]; const t = Math.round(ms / menor) * menor; // pode subir de unidade: 59 min 59,9 s é 1 hora
+    if (t < U[k][0]) continue;
+    const resto = Math.round((t % U[k][0]) / menor);
+    return nome(Math.floor(t / U[k][0]), U[k]) + (resto ? ` e ${nome(resto, U[k + 1])}` : '');
   }
   return `${Math.max(1, Math.round(ms / 1000))} s`;
 }

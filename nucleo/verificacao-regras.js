@@ -84,11 +84,11 @@ function textoAnalise(a, op) {
   return l.join('\n').slice(0, 4000);
 }
 
-function mensagemBoasVindas(estado) {
+function mensagemBoasVindas(estado, comAudio = false) {
   const embed = new EmbedBuilder().setColor(0x5865f2).setTitle('Bem-vindo! Confirme sua idade').setDescription([
     `1. Entre no canal de voz <#${estado.vozId}>.`,
     '2. Se o Discord pedir, confirme sua idade por lá. **Nunca envie documento a este servidor.**',
-    '3. Ao entrar, você recebe o cargo e é desconectado da chamada automaticamente.',
+    comAudio ? '3. Ao entrar, você recebe o cargo na hora. Pode sair, ou ficar e ouvir como o servidor funciona. No fim do áudio, a chamada encerra sozinha.' : '3. Ao entrar, você recebe o cargo e é desconectado da chamada automaticamente.',
     '', 'Se já estiver em outra chamada, saia dela antes.',
     'No iPhone, talvez seja preciso liberar conteúdo +18 pelo computador primeiro.',
     ...(estado.acao === 'expulsar' ? ['', `Prazo: **${estado.prazo}h**. Depois disso você será removido, mas pode entrar de novo.`] : []),
@@ -176,21 +176,23 @@ async function remover(guild, estado, manterCargos, salvar) {
 }
 
 // Só vale quem entrou direto, sem vir de outra chamada: assim, ser arrastado por moderador não verifica.
-async function aoMudarVoz(antes, depois, estado) {
+// receber(membro): true quando a recepção vai cuidar da pessoa e tirá-la da call no fim do áudio.
+async function aoMudarVoz(antes, depois, estado, receber = async () => false) {
   if (!estado?.ativo || depois.channelId !== estado.vozId || antes.channelId === depois.channelId) return 'ignorado';
   const membro = depois.member;
   if (!membro || membro.user.bot) return 'ignorado';
-  let resultado;
+  let resultado; let fica = false;
   try {
     if (antes.channelId) resultado = 'veio-de-outro-canal';
     else if (!depois.channel?.nsfw) resultado = 'canal-sem-marca-18';
     else {
+      fica = await receber(membro); // antes do cargo: ele esconde este canal
       await membro.roles.add(estado.verificadoId, 'Entrou no canal de voz +18');
       if (estado.limitadoId && membro.roles.cache.has(estado.limitadoId)) await membro.roles.remove(estado.limitadoId);
       resultado = 'verificado';
     }
   } finally {
-    await depois.disconnect('Verificação encerrada').catch(() => {});
+    if (!fica) await depois.disconnect('Verificação encerrada').catch(() => {});
   }
   return resultado;
 }
@@ -211,6 +213,7 @@ function problemaCargoSimples(role, guild, estado, autor) {
   if (!role.editable) return 'esse cargo está acima do meu';
   if (autor.id !== guild.ownerId && role.comparePositionTo(autor.roles.highest) >= 0) return 'esse cargo está acima do seu';
   if (role.permissions.any(PERIGOSAS)) return 'esse cargo tem permissões de moderação';
+  const daEquipe = guild.client?.cargoDaEquipe?.(role); if (daEquipe) return daEquipe;
   if (estado && [estado.verificadoId, estado.limitadoId].includes(role.id)) return 'esse cargo pertence à verificação';
   if (estado && role.permissions.has(P.ViewChannel)) return 'esse cargo tem "Ver canais" e furaria a verificação';
   return null;

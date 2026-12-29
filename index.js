@@ -28,11 +28,13 @@ function carregarModulos(pasta = path.join(__dirname, 'modulos')) {
 
 function criarBot({ pasta = path.join(__dirname, 'dados'), opcoesCliente = {}, agora = Date.now, tarefas = true, presencas = process.env.PRESENCAS === '1' } = {}) {
   fs.mkdirSync(pasta, { recursive: true });
-  const mods = carregarModulos();
-  const client = new Client({ intents: presencas ? [...INTENTS, I.GuildPresences] : INTENTS, partials: [Partials.Reaction, Partials.Channel, Partials.Message, Partials.GuildMember, Partials.User], allowedMentions: { parse: [] }, ...opcoesCliente });
+  const mods = carregarModulos(); let pausa = () => false;
+  const client = new Client({ intents: presencas ? [...INTENTS, I.GuildPresences] : INTENTS, partials: [Partials.Reaction, Partials.Channel, Partials.Message, Partials.GuildMember, Partials.User], allowedMentions: { parse: [] }, ...opcoesCliente, rest: { ...opcoesCliente.rest, rejectOnRateLimit: (d) => pausa(d) } });
   const db = abrirBanco(path.join(pasta, 'bot.db'));
   const ctx = criarContexto({ client, db, pasta, modulos: mods.mapa, agora });
+  pausa = require('./nucleo/limite').vigiar(ctx);
   criarCategorias(ctx, mods.comandos);
+  require('./nucleo/em-imagem').criarEmImagem(ctx);
   const timers = [];
   const seguro = (nome, fn) => async (...a) => { try { return await fn(...a); } catch (e) { console.error(`[${nome}]`, e); return undefined; } };
   for (const m of mods.mapa.values()) { if (m.esquema) db.exec(m.esquema); m.preparar?.(ctx); }

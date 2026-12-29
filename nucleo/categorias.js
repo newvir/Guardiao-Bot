@@ -7,18 +7,26 @@ const modulo = (nome) => ({ ler: (ctx, g) => ctx.cfg(g, nome).ativo, salvar: (ct
 const CATEGORIAS = [
   { id: 'geral', nome: 'Geral', descricao: 'Configurar o bot e ver os comandos.', comandos: ['config', 'modulos', 'instalar', 'ajuda'] },
   { id: 'estatisticas', nome: 'Estatísticas', descricao: 'Rankings, horas em call, gráficos e contadores.', comandos: ['ranking', 'stats', 'contador', 'estatisticas', 'privacidade'], liga: modulo('estatisticas') },
-  { id: 'cargos', nome: 'Cargos por atividade', descricao: 'Cargos por horas em call, mensagens ou tempo de casa.', comandos: ['cargo-atividade'], dica: '**Cargos por atividade:** crie os níveis com `/cargo-atividade niveis`.',
-    liga: { ler: (ctx, g) => { const c = ctx.cfg(g, 'estatisticas'); return c.ativo && (c.cargosAtivos ?? Boolean(ctx.db.get('SELECT 1 AS x FROM estatisticas_cargos WHERE guild = ?', g))); }, salvar: (ctx, g, v) => ctx.salvarCfg(g, 'estatisticas', { cargosAtivos: v, ...(v ? { ativo: true } : {}) }) } }, // precisa da contagem ligada
+  { id: 'cargos', nome: 'Cargos por atividade', descricao: 'Cargos por horas em call, mensagens ou tempo de casa.', comandos: ['cargo-atividade'], dica: '**Cargos por atividade:** use `/cargo-atividade pronto` para um conjunto pronto, ou `/cargo-atividade niveis` para os seus.',
+    liga: { ler: (ctx, g) => { const c = ctx.cfg(g, 'estatisticas'); return c.ativo && (c.cargosAtivos ?? true); }, salvar: (ctx, g, v) => ctx.salvarCfg(g, 'estatisticas', { cargosAtivos: v, ...(v ? { ativo: true } : {}) }) } }, // precisa da contagem ligada
   { id: 'boasvindas', nome: 'Boas-vindas', descricao: 'Mensagem com imagem para quem entra e quem sai.', comandos: ['boas-vindas'], liga: modulo('boasvindas'), dica: '**Boas-vindas:** escolha os canais em `/boas-vindas`.' },
   { id: 'aniversarios', nome: 'Aniversários', descricao: 'Cada um cadastra a data, e o bot dá os parabéns.', comandos: ['aniversario'], liga: modulo('aniversarios'), dica: '**Aniversários:** escolha o canal em `/config` > **Aniversários**.' },
-  { id: 'moderacao', nome: 'Moderação', descricao: 'Punir, perdoar, histórico, limpar e trancar canais.', comandos: ['punir', 'perdoar', 'historico', 'caso', 'nota', 'limpar', 'trancar', 'destrancar', 'equipe', 'auditoria', 'Denunciar mensagem', 'Denunciar usuário'], diario: true },
+  { id: 'comunidade', nome: 'Comunidade', descricao: 'Anúncios, sugestões, destaques, lembretes e respostas automáticas.', comandos: ['anuncio', 'sugestao', 'destaques', 'lembrete', 'aviso-impulso', 'resposta-automatica', 'fixar-aviso'] },
+  { id: 'chamar', nome: 'Chamadas', descricao: 'Tags de jogo, call e chat, com tempo de espera.', comandos: ['chamar', 'chamadas'], liga: modulo('chamar'), dica: '**Chamadas:** crie as tags com `/chamadas criar` e publique os botões com `/chamadas painel`.' },
+  { id: 'perfil', nome: 'Perfil e informações', descricao: 'Cartão de perfil com imagem, insígnias, fotos e dados.', comandos: ['perfil', 'predefinicao', 'insignia', 'avatar', 'info', 'ping', 'Ver perfil'] },
+  { id: 'moderacao', nome: 'Moderação', descricao: 'Punir, limpar mensagens, trancar canais, cargos e voz.', comandos: ['punir', 'perdoar', 'historico', 'caso', 'nota', 'limpar', 'trancar', 'destrancar', 'cargo', 'lento', 'voz', 'apelido', 'banidos', 'equipe', 'auditoria', 'Punir', 'Ver histórico', 'Apagar daqui para baixo', 'Denunciar mensagem', 'Denunciar usuário'], diario: true },
   { id: 'protecao', nome: 'Proteção', descricao: 'Spam, contas suspeitas, raids e anti-nuke.', comandos: ['antispam', 'marcacoes', 'suspeito', 'panico', 'limpar-raid', 'antinuke'], diario: true },
-  { id: 'verificacao', nome: 'Verificação +18', descricao: 'Configurar e acompanhar a verificação de idade.', comandos: ['configurar', 'status', 'canal-livre', 'reverificar', 'painel-simples', 'remover-verificacao'] },
+  { id: 'verificacao', nome: 'Verificação +18', descricao: 'Verificação de idade, áudio de boas-vindas e triagem.', comandos: ['configurar', 'status', 'canal-livre', 'reverificar', 'painel-simples', 'remover-verificacao', 'recepcao', 'triagem'] },
   { id: 'atendimento', nome: 'Atendimento', descricao: 'Conversas da equipe com membros por mensagem privada.', comandos: ['atendimento'], diario: true },
-  { id: 'organizar', nome: 'Organizar o servidor', descricao: 'Permissões, canais, modelos e manutenção.', comandos: ['permissoes', 'estrutura', 'modelos', 'canal', 'servidor', 'copiar-cargos'] },
+  { id: 'organizar', nome: 'Organizar o servidor', descricao: 'Permissões, canais, cargos, modelos e manutenção.', comandos: ['montar-servidor', 'permissoes', 'estrutura', 'modelos', 'canal', 'servidor', 'copiar-cargos', 'menu-cargos', 'cargo-automatico'] },
   { id: 'visual', nome: 'Aparência', descricao: 'Enfeitar nomes e encurtar tags.', comandos: ['decorar', 'tag'] },
   { id: 'backup', nome: 'Backup e cópia', descricao: 'Backups, replicar o servidor e salvar conversas.', comandos: ['backup', 'replicar', 'arquivo'] },
 ];
+
+// Página "Comece aqui" da /ajuda: funcionam num servidor recém-chegado, sem configurar nada antes. O teste de comandos avulsos confere.
+const AVULSOS = ['perfil ver', 'perfil editar', 'ranking', 'stats membro', 'stats servidor', 'lembrete criar', 'aniversario cadastrar', 'avatar', 'info pessoa', 'info servidor', 'tag',
+  'punir avisar', 'cargo dar', 'limpar canal', 'limpar usuario', 'trancar canal', 'suspeito', 'nota adicionar', 'apelido corrigir-todos',
+  'montar-servidor criar', 'cargo-atividade pronto', 'estatisticas painel', 'anuncio criar', 'sugestao painel', 'aniversario painel', 'destaques configurar', 'boas-vindas', 'menu-cargos criar', 'fixar-aviso criar', 'resposta-automatica criar', 'backup criar', 'decorar', 'modelos'];
 
 function criarCategorias(ctx, comandos) {
   const dona = new Map(CATEGORIAS.flatMap((c) => c.comandos.map((n) => [n, c.id]))); const faltam = [...comandos.keys()].filter((n) => !dona.has(n)); if (faltam.length) throw new Error(`Comando sem categoria: ${faltam.join(', ')}`);
@@ -49,4 +57,4 @@ function criarCategorias(ctx, comandos) {
   // Quem liga ou desliga uma parte pelo /config também muda a lista.
   ctx.bus.on('cfgSalva', ({ guildId }) => { if (!ctx.client.isReady() || esperas.has(guildId)) return; esperas.set(guildId, setTimeout(() => { esperas.delete(guildId); const g = ctx.client.guilds.cache.get(guildId); if (g?.available && !ctx.desligado) ctx.sincronizarComandos(g); }, 1500).unref()); });
 }
-module.exports = { criarCategorias, CATEGORIAS };
+module.exports = { criarCategorias, CATEGORIAS, AVULSOS };

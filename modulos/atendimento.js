@@ -400,6 +400,7 @@ const fechar = (ctx, guild, uid, membro, { avisar = true } = {}) => emFila(ctx, 
   await atualizarCartao(ctx, guild, uid, { arquivar: true });
 });
 async function bloquear(ctx, guild, uid, membro, motivo, ms) {
+  const alvo = await guild.members.fetch(uid).catch(() => null); if (alvo && membro.id !== guild.ownerId && (uid === guild.ownerId || alvo.roles.highest.comparePositionTo(membro.roles.highest) >= 0)) throw new Error('O cargo dessa pessoa é igual ou maior que o seu.');
   ctx.db.run('INSERT INTO atendimento_bloqueios VALUES (?, ?, ?, ?, ?, ?, 0) ON CONFLICT DO UPDATE SET autor = excluded.autor, motivo = excluded.motivo, criado_em = excluded.criado_em, expira_em = excluded.expira_em, avisado = 0',
     guild.id, uid, membro.id, motivo || 'Sem motivo informado', ctx.agora(), ms ? ctx.agora() + ms : null);
   await ctx.log(guild, 'Atendimento: usuário bloqueado', `**Usuário:** <@${uid}> (\`${uid}\`)\n**Por:** ${membro}\n**Duração:** ${textoDuracao(ms)}\n**Motivo:** ${motivo || 'Sem motivo informado'}`, 'aviso');
@@ -557,7 +558,7 @@ CREATE TABLE IF NOT EXISTS atendimento_escolhas (usuario TEXT PRIMARY KEY, guild
       if (sub === 'desbloquear') return i.editReply(await desbloquear(ctx, guild, uid, i.member));
       if (sub === 'transcricao') { const f = transcricao(ctx, guild, uid, i.options.getString('formato') ?? 'txt'); return i.editReply(f ? { files: [f] } : 'Não há mensagens guardadas dessa pessoa.'); }
       if (u.bot) throw new Error('Bots não recebem DM.');
-      if (!ctx.cfg(guild.id, 'atendimento').ativo) throw new Error('O atendimento está desligado. Ligue no `/config`.');
+      if (!ctx.cfg(guild.id, 'atendimento').ativo) throw new Error('O atendimento está desligado. Um administrador liga em `/config` > **Atendimento por DM**.');
       const texto = i.options.getString('mensagem');
       return emFila(ctx, guild.id, uid, async () => {
         const r = texto ? await responder(ctx, guild, uid, i.member, texto) : null;

@@ -40,7 +40,8 @@ function amostra(im, x, y, esc) {
 }
 function cobrir(q, im) { const esc = Math.min(im.l / q.l, im.a / q.a); const ox = (im.l - q.l * esc) / 2; const oy = (im.a - q.a * esc) / 2; for (let y = 0; y < q.a; y++) for (let x = 0; x < q.l; x++) { const c = amostra(im, ox + x * esc, oy + y * esc, esc); q.ponto(x, y, c, c[3]); } }
 // Ajusta uma imagem enviada para o tamanho do cartão.
-function prepararFundo(b) { const q = new Quadro(L, A); cobrir(q, lerPng(b)); return q.png(); }
+const prepararImagem = (b, l, a) => { const q = new Quadro(l, a); cobrir(q, lerPng(b)); return q.png(); };
+const prepararFundo = (b) => prepararImagem(b, L, A);
 
 const temLetras = (t) => /[\p{L}\p{N}]/u.test(t);
 // Letras enfeitadas viram letras comuns. O que a fonte não tem sai; se não sobrar nada, usa o nome de usuário.
@@ -61,6 +62,13 @@ function desenharCartao({ titulo, nome, linha, cor, avatar, fundo }) {
   q.texto(caber(q, linha, 'linha', max), x, y, { fonte: 'linha', cor: [205, 208, 214] }); return q.png();
 }
 async function baixar(url) { const r = await fetch(url, { signal: AbortSignal.timeout(8000) }); if (!r.ok) throw new Error(`HTTP ${r.status}`); const b = Buffer.from(await r.arrayBuffer()); if (b.length > 25e6) throw new Error('arquivo grande demais'); return b; }
+// Fotos guardadas para não baixar de novo a cada imagem. O endereço muda quando a pessoa troca a foto.
+const fotosProntas = new Map(); const fotosVindo = new Map();
+async function fotoDe(url) {
+  if (!url) return null; if (fotosProntas.has(url)) { const b = fotosProntas.get(url); fotosProntas.delete(url); fotosProntas.set(url, b); return b; }
+  if (!fotosVindo.has(url)) fotosVindo.set(url, Promise.race([baixar(url).catch(() => null), new Promise((ok) => { setTimeout(ok, 3500, null).unref(); })]).then((b) => { if (b) { fotosProntas.set(url, b); if (fotosProntas.size > 300) fotosProntas.delete(fotosProntas.keys().next().value); } return b; }).finally(() => fotosVindo.delete(url)));
+  return fotosVindo.get(url); // lenta demais: a imagem sai com a inicial do nome
+}
 /** Cartão de um membro, com a foto dele. Nunca lança por causa da foto. */
-async function cartaoDe(membro, o) { const avatar = await baixar(membro.displayAvatarURL({ extension: 'png', forceStatic: true, size: 256 })).catch(() => null); return desenharCartao({ ...o, avatar, nome: nomeLegivel(membro.displayName, membro.user.username) }); }
-module.exports = { desenharCartao, cartaoDe, prepararFundo, lerPng, nomeLegivel, baixar, L, A };
+async function cartaoDe(membro, o) { const avatar = await baixar(membro.displayAvatarURL({ extension: 'png', forceStatic: true, size: 256 })).catch(() => null); return require('./oficina').desenhar('cartao', { ...o, avatar, nome: nomeLegivel(membro.displayName, membro.user.username) }); }
+module.exports = { desenharCartao, cartaoDe, prepararFundo, prepararImagem, amostra, caber, lerPng, nomeLegivel, baixar, fotoDe, L, A };

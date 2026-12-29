@@ -99,7 +99,6 @@ main>section{padding:clamp(60px,8vw,100px) var(--lado) 0}
 .gente .nome{position:absolute;left:9px;bottom:9px}
 .gente button:hover{filter:brightness(1.12)}
 .gente [aria-pressed=true]{box-shadow:0 0 0 4px var(--sala),0 0 0 8px #23a55a}
-.barra{display:flex;justify-content:center;padding:16px 0 2px}
 
 /* Perfil */
 .ficha{display:grid;grid-template-columns:350px 260px minmax(0,1fr);gap:26px 34px;align-items:end}

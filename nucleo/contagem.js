@@ -20,7 +20,19 @@ CREATE TABLE IF NOT EXISTS estatisticas_contadores (canal TEXT PRIMARY KEY, guil
 CREATE TABLE IF NOT EXISTS estatisticas_cargos (id INTEGER PRIMARY KEY, guild TEXT, cargo TEXT, regra TEXT NOT NULL, autor TEXT);
 CREATE TABLE IF NOT EXISTS estatisticas_ganhos (regra INTEGER, usuario TEXT, PRIMARY KEY (regra, usuario));
 CREATE TABLE IF NOT EXISTS estatisticas_paineis (mensagem TEXT PRIMARY KEY, guild TEXT, canal TEXT, periodo TEXT, ultimo TEXT);
-CREATE TABLE IF NOT EXISTS estatisticas_posts (guild TEXT, tipo TEXT, ate INTEGER, PRIMARY KEY (guild, tipo));`;
+CREATE TABLE IF NOT EXISTS estatisticas_posts (guild TEXT, tipo TEXT, ate INTEGER, PRIMARY KEY (guild, tipo));
+CREATE TABLE IF NOT EXISTS estatisticas_totais (guild TEXT, canal TEXT, usuario TEXT, ${COLUNAS.map((c) => `${c} INTEGER DEFAULT 0`).join(', ')}, PRIMARY KEY (guild, canal, usuario)) WITHOUT ROWID;`;
+// O total de "sempre" fica somado por canal e pessoa. O próprio banco mantém a soma a cada gravação, então ela nunca atrasa nem depende de quem escreve.
+const GATILHOS = ['mais', 'muda', 'menos'];
+const SQL_GATILHOS = `
+CREATE TRIGGER IF NOT EXISTS estatisticas_t_mais AFTER INSERT ON estatisticas_dados BEGIN INSERT INTO estatisticas_totais VALUES (NEW.guild, NEW.canal, NEW.usuario, ${COLUNAS.map((c) => `NEW.${c}`).join(', ')}) ON CONFLICT DO UPDATE SET ${COLUNAS.map((c) => `${c} = ${c} + excluded.${c}`).join(', ')}; END;
+CREATE TRIGGER IF NOT EXISTS estatisticas_t_muda AFTER UPDATE ON estatisticas_dados BEGIN UPDATE estatisticas_totais SET ${COLUNAS.map((c) => `${c} = ${c} + NEW.${c} - OLD.${c}`).join(', ')} WHERE guild = NEW.guild AND canal = NEW.canal AND usuario = NEW.usuario; END;
+CREATE TRIGGER IF NOT EXISTS estatisticas_t_menos AFTER DELETE ON estatisticas_dados BEGIN UPDATE estatisticas_totais SET ${COLUNAS.map((c) => `${c} = ${c} - OLD.${c}`).join(', ')} WHERE guild = OLD.guild AND canal = OLD.canal AND usuario = OLD.usuario; DELETE FROM estatisticas_totais WHERE guild = OLD.guild AND canal = OLD.canal AND usuario = OLD.usuario AND ${COLUNAS.map((c) => `${c} = 0`).join(' AND ')}; END;`;
+// Banco de versão anterior: soma uma vez o que já existe. Os gatilhos são criados junto, para nada entrar no meio.
+function prepararTotais(db) {
+  if (db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'trigger' AND name = 'estatisticas_t_menos'")) return;
+  db.transacao(() => { db.exec('DELETE FROM estatisticas_totais'); db.exec(`INSERT INTO estatisticas_totais SELECT guild, canal, usuario, ${COLUNAS.map((c) => `SUM(${c})`).join(', ')} FROM estatisticas_dados GROUP BY guild, canal, usuario`); db.exec(SQL_GATILHOS); });
+}
 
 // ---- dias no fuso do servidor: "dia" é o número de dias desde 1970 na hora local ----
 const fusos = new Map(); const formatos = new Map();
@@ -73,7 +85,7 @@ const RE_EMOJI = /<a?:\w{2,32}:\d{17,20}>|\p{RGI_Emoji}/gv;
 const emojisDe = (t) => [...new Set((t ?? '').match(RE_EMOJI) ?? [])].slice(0, 20); // cada um conta uma vez por mensagem
 
 function criarContagem(ctx) {
-  const { db } = ctx; let lote = novoLote(); const privados = new Set(); const vozes = new Map(); const ultimas = new Map(); const cache = new Map();
+  const { db } = ctx; prepararTotais(db); let lote = novoLote(); const privados = new Set(); const vozes = new Map(); const ultimas = new Map(); const cache = new Map();
   for (const l of db.all('SELECT guild, usuario FROM estatisticas_privados')) privados.add(`${l.guild}:${l.usuario}`);
   const cfg = (gid) => ctx.cfg(gid, 'estatisticas');
   const agoraEm = (gid, ms = ctx.agora()) => local(cfg(gid).fuso, ms);
@@ -129,18 +141,23 @@ function criarContagem(ctx) {
   // ---- consultas ----
   const vozSql = (c) => `(ativo${[['contaMudo', 'mudo'], ['contaSurdo', 'surdo'], ['contaSozinho', 'sozinho'], ['contaAfk', 'afk']].filter(([k]) => c[k]).map(([, v]) => ` + ${v}`).join('')})`;
   const ignorados = (guild, c) => JSON.stringify([...guild.channels.cache.values()].filter((x) => canalFora(x, c)).map((x) => x.id));
+  // Desde o começo até hoje: usa os totais prontos. Outros períodos: soma os dias.
+  const fonte = (guild, de, ate) => (de <= 0 && ate >= agoraEm(guild.id).dia ? ['estatisticas_totais WHERE guild = ?', [guild.id]] : ['estatisticas_dados WHERE guild = ? AND dia BETWEEN ? AND ?', [guild.id, de, ate]]);
   /** Lista ordenada [{ id, v }]. por: 'usuario' | 'canal'. medida: 'msgs' | 'voz'. */
   function ranking(guild, { de, ate }, medida, por, { canal, usuario } = {}) {
     const c = cfg(guild.id); const k = JSON.stringify([guild.id, de, ate, medida, por, canal, usuario, vozSql(c), c.canaisIgnorados]); const g = cache.get(k);
-    if (g && ctx.agora() - g.em < 20_000 && g.em <= ctx.agora()) return g.l;
-    emDia(guild);
-    const l = db.all(`SELECT ${por} AS id, SUM(${medida === 'msgs' ? 'msgs' : vozSql(c)}) AS v FROM estatisticas_dados WHERE guild = ? AND dia BETWEEN ? AND ? AND canal NOT IN (SELECT value FROM json_each(?))${canal ? ' AND canal = ?' : ''}${usuario ? ' AND usuario = ?' : ''} GROUP BY ${por} HAVING v > 0 ORDER BY v DESC, ${por}`, guild.id, de, ate, ignorados(guild, c), ...(canal ? [canal] : []), ...(usuario ? [usuario] : []));
-    if (cache.size > 300) cache.clear(); cache.set(k, { em: ctx.agora(), l }); return l;
+    if (g && ctx.agora() - g.em < g.vale && g.em <= ctx.agora()) return g.l;
+    emDia(guild); const t0 = performance.now(); const [tab, val] = fonte(guild, de, ate);
+    // Mensagens e call saem da mesma leitura: quem pede uma quase sempre pede a outra.
+    const todos = db.all(`SELECT ${por} AS id, SUM(msgs) AS m, SUM(${vozSql(c)}) AS z FROM ${tab} AND canal NOT IN (SELECT value FROM json_each(?))${canal ? ' AND canal = ?' : ''}${usuario ? ' AND usuario = ?' : ''} GROUP BY ${por} ORDER BY ${por}`, ...val, ignorados(guild, c), ...(canal ? [canal] : []), ...(usuario ? [usuario] : []));
+    const lista = (q) => todos.filter((x) => x[q] > 0).map((x) => ({ id: x.id, v: x[q] })).sort((x, y) => y.v - x.v); const ms = performance.now() - t0; const vale = ms > 40 ? 60_000 : 20_000; // um ano inteiro num servidor grande: no máximo 1 minuto de atraso
+    if (cache.size > 300) cache.clear(); const l = {}; for (const [md, q] of [['msgs', 'm'], ['voz', 'z']]) { l[md] = lista(q); cache.set(JSON.stringify([guild.id, de, ate, md, por, canal, usuario, vozSql(c), c.canaisIgnorados]), { em: ctx.agora(), l: l[md], vale }); }
+    return l[medida === 'msgs' ? 'msgs' : 'voz'];
   }
   function soma(guild, { de, ate }, { canal, usuario } = {}) {
-    const c = cfg(guild.id); emDia(guild);
-    const r = db.get(`SELECT ${COLUNAS.map((x) => `COALESCE(SUM(${x}), 0) AS ${x}`).join(', ')}, COALESCE(SUM(${vozSql(c)}), 0) AS voz, COUNT(DISTINCT usuario) AS pessoas FROM estatisticas_dados WHERE guild = ? AND dia BETWEEN ? AND ? AND canal NOT IN (SELECT value FROM json_each(?))${canal ? ' AND canal = ?' : ''}${usuario ? ' AND usuario = ?' : ''}`, guild.id, de, ate, ignorados(guild, c), ...(canal ? [canal] : []), ...(usuario ? [usuario] : []));
-    return r;
+    const c = cfg(guild.id); const k = JSON.stringify(['soma', guild.id, de, ate, canal, usuario, vozSql(c), c.canaisIgnorados]); const g = cache.get(k); if (g && ctx.agora() - g.em < g.vale && g.em <= ctx.agora()) return { ...g.l }; emDia(guild); const t0 = performance.now(); const [tab, val] = fonte(guild, de, ate);
+    const r = db.get(`SELECT ${COLUNAS.map((x) => `COALESCE(SUM(${x}), 0) AS ${x}`).join(', ')}, COALESCE(SUM(${vozSql(c)}), 0) AS voz, COUNT(DISTINCT usuario) AS pessoas FROM ${tab} AND canal NOT IN (SELECT value FROM json_each(?))${canal ? ' AND canal = ?' : ''}${usuario ? ' AND usuario = ?' : ''}`, ...val, ignorados(guild, c), ...(canal ? [canal] : []), ...(usuario ? [usuario] : []));
+    const ms = performance.now() - t0; if (ms > 40) cache.set(k, { em: ctx.agora(), l: { ...r }, vale: 60_000 }); return r; // rápida: sempre fresca
   }
   // Pontos do gráfico: por dia até 2 meses, por mês acima disso.
   function serie(guild, { de, ate }, { canal, usuario } = {}) {
@@ -187,7 +204,10 @@ function criarContagem(ctx) {
     privados.add(`${gid}:${uid}`); db.run('INSERT OR IGNORE INTO estatisticas_privados VALUES (?, ?)', gid, uid); esquecer(gid, uid);
   }
   function zerar(gid) {
-    vozes.delete(gid); gravar(); for (const t of ['dados', 'horas', 'emojis', 'convites', 'jogos', 'status', 'membros', 'importar', 'posts']) db.run(`DELETE FROM estatisticas_${t} WHERE guild = ?`, gid);
+    vozes.delete(gid); gravar();
+    // Sem os gatilhos: apagar centenas de milhares de linhas uma a uma, corrigindo o total em cada, pararia o bot por segundos.
+    db.transacao(() => { for (const t of GATILHOS) db.exec(`DROP TRIGGER IF EXISTS estatisticas_t_${t}`); for (const t of ['dados', 'totais']) db.run(`DELETE FROM estatisticas_${t} WHERE guild = ?`, gid); db.exec(SQL_GATILHOS); });
+    for (const t of ['horas', 'emojis', 'convites', 'jogos', 'status', 'membros', 'importar', 'posts']) db.run(`DELETE FROM estatisticas_${t} WHERE guild = ?`, gid);
     db.run('INSERT INTO estatisticas_inicio VALUES (?, ?) ON CONFLICT DO UPDATE SET desde = excluded.desde', gid, ctx.agora()); cache.clear();
   }
   // Dias muito antigos viram um total por mês: o banco para de crescer sem perder o "todos os tempos".
@@ -204,4 +224,4 @@ function criarContagem(ctx) {
   }
   return { agoraEm, mensagem, reacao, acertarVoz, gravar, ranking, soma, serie, porDia, horarios, amostrarPresencas, esquecer, privar, zerar, compactar, contarMensagem, valida, somar: (t, k, v) => somar(lote, t, k, v), ehPrivado: (g, u) => privados.has(`${g}:${u}`), limparCache: () => cache.clear(), esquecerGuild: (gid) => vozes.delete(gid) };
 }
-module.exports = { criarContagem, ESQUEMA, DETALHE, COLUNAS, ESTADOS, PERIODOS, periodo, fechado, local, data, diaDe, novoLote, gravarLote, emojisDe };
+module.exports = { criarContagem, ESQUEMA, DETALHE, COLUNAS, ESTADOS, PERIODOS, periodo, fechado, local, deslocamento, data, diaDe, novoLote, gravarLote, emojisDe };

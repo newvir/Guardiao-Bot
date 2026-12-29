@@ -12,9 +12,6 @@
     b.addEventListener('click', function () { todos.forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); fala.textContent = b.dataset.fala; });
   });
 
-  var id = (window.GUARDIAO || {}).id;
-  if (/^\d{17,20}$/.test(id)) document.querySelectorAll('[data-convite]').forEach(function (a) { a.href = 'https://discord.com/oauth2/authorize?client_id=' + id + '&permissions=1136191473970935&integration_type=0&scope=bot+applications.commands'; });
-
   // Copiar comandos
   document.querySelectorAll('pre').forEach(function (p) {
     var b = document.createElement('button'); b.type = 'button'; b.className = 'copiar'; b.textContent = 'Copiar'; p.parentNode.classList.contains('bloco') && p.parentNode.appendChild(b);

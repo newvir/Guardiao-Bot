@@ -93,7 +93,7 @@ module.exports = {
         if (p.tipo === 'configurar') {
           if (estado) return i.editReply('Já existe uma verificação aqui.');
           const novo = await L.configurar(i.guild, p.op, salvar);
-          return i.editReply(`Pronto! Veja <#${novo.textoId}>.${novo.limitadoId ? ' Agora escolha os canais livres com /canal-livre.' : ''}`);
+          return i.editReply(`Pronto! Veja <#${novo.textoId}>.${novo.limitadoId ? ' Agora escolha os canais livres com /canal-livre.' : ''} Quem chegar será marcado lá, com o botão para entrar na call.\n-# O áudio de apresentação está desligado. Para ligar: \`/recepcao ligar\`.`);
         }
         if (!estado) return i.editReply('Não há verificação para remover.');
         const erros = await L.remover(i.guild, estado, p.manter, salvar);
@@ -131,8 +131,9 @@ module.exports = {
   eventos: {
     async voiceStateUpdate(ctx, antes, depois) {
       if (depois.channelId && ctx.emQuarentena(depois.guild.id, depois.id)) return depois.channelId !== antes.channelId ? depois.disconnect('Em quarentena') : null;
-      let r;
-      try { r = await L.aoMudarVoz(antes, depois, ctx.verif(depois.guild.id)); } catch (e) {
+      let r; const e0 = ctx.verif(depois.guild.id);
+      if (e0?.ativo && depois.channelId === e0.vozId && antes.channelId !== depois.channelId && ctx.triagemEmRevisao?.(depois.guild.id, depois.id)) { await depois.disconnect('Aguardando a equipe'); await ctx.dm(depois.member.user, depois.guild, `A equipe de **${depois.guild.name}** precisa conversar com você antes de liberar o acesso.`); return; }
+      try { r = await L.aoMudarVoz(antes, depois, e0, ctx.receber); } catch (e) {
         await ctx.alertar(depois.guild, 'Verificação falhou', `Não consegui entregar o cargo a <@${depois.id}>: ${e.message}. Meu cargo precisa estar acima do cargo +18 verificado.`, 'grave');
         return;
       }
