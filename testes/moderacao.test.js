@@ -106,7 +106,7 @@ test('degraus: valida, aplica uma vez, repete o último e ignora anulados e anti
   assert.throws(() => M.lerDegraus('3 = dançar')); assert.throws(() => M.lerDegraus('3 = expulsar 1h')); assert.throws(() => M.lerDegraus('3 = expulsar\n3 = banir')); assert.deepEqual(M.lerDegraus(null), []);
   ctx.salvarCfg(g.id, 'moderacao', { avisosAtivo: true, degraus: '2 = silenciar 1h\n4 = quarentena' });
   await avisar(1); assert.equal(casos('timeout').length, 0);
-  await rodar('perdoar', ID.mod, { sub: 'caso', numero: 1, motivo: 'erro' });
+  await rodar('caso', ID.mod, { sub: 'anular', numero: 1, motivo: 'erro' });
   await avisar(1); assert.equal(casos('timeout').length, 0);
   await avisar(1); assert.equal(casos('timeout').length, 1); assert.equal(casos('timeout')[0].autor, ID.eu);
   const ultimo = casos('aviso').at(-1).numero;

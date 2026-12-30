@@ -148,6 +148,9 @@ function criarContexto({ client, db, pasta, modulos, agora = Date.now }) {
    */
   // Só "não é membro" conta como ausência. Falha de rede tem de parar a punição, senão a hierarquia seria ignorada.
   const buscarMembro = (guild, id) => guild.members.fetch(id).catch((e) => { if ([10007, 10013].includes(e.code)) return null; throw e; });
+  ctx.buscarMembro = buscarMembro; // null só para quem saiu mesmo. Queda de rede vira erro: não pode passar por "saiu do servidor"
+  // Com a verificação ligada, desfazer algo antigo não pode devolver "Ver canal" a @everyone. Anota o canal, para voltar a abrir se a verificação for removida.
+  ctx.naoReabrir = (canal) => { const v = ctx.verif(canal.guild.id); if (!v || [v.textoId, v.vozId].includes(canal.id)) return false; if (v.backup?.canais && !v.backup.canais.includes(canal.id)) { v.backup.canais.push(canal.id); ctx.salvarVerif(canal.guild.id, v); } return true; };
   ctx.punir = async (guild, usuarioId, tipo, autor, o = {}) => {
     const motivo = o.motivo || 'Sem motivo informado';
     const eu = guild.members.me;
@@ -161,6 +164,7 @@ function criarContexto({ client, db, pasta, modulos, agora = Date.now }) {
       const problema = ctx.protegido(guild, membro, autor);
       if (problema) return { ok: false, erro: problema };
       if (tipo === 'timeout' && membro.permissions.has(P.Administrator)) return { ok: false, erro: 'o Discord não deixa silenciar administradores' };
+      if (tipo === 'softban' && await guild.bans.fetch({ user: usuarioId, force: true }).then(() => true, (e) => { if (e.code === 10026) return false; throw e; })) return { ok: false, erro: 'essa pessoa já está banida, e a limpeza tiraria o banimento. Para apagar as mensagens, use /limpar usuario' };
       let duracao = o.duracao ?? null;
       if (tipo === 'timeout' && !autor) { // automática nunca encurta um silenciamento maior
         const t = db.get("SELECT expira_em FROM temporarias WHERE guild = ? AND usuario = ? AND tipo = 'timeout'", guild.id, usuarioId);
@@ -203,10 +207,11 @@ function criarContexto({ client, db, pasta, modulos, agora = Date.now }) {
     try {
       if (tipo === 'ban') await guild.bans.remove(usuarioId, cortar(motivo, 480));
       else {
-        const membro = await guild.members.fetch(usuarioId).catch(() => null);
+        const membro = await buscarMembro(guild, usuarioId);
         if (tipo === 'timeout' && membro) await membro.timeout(null, cortar(motivo, 480));
         if (tipo === 'quarentena') {
           const presos = await tirarDaQuarentena(guild, usuarioId, membro, motivo);
+          ctx.reiniciarPrazo?.(guild, usuarioId); // preso, não tinha como se verificar
           if (presos.length) aviso = `Não consegui devolver a permissão pessoal em ${presos.length} canais. Confira à mão: ${cortar(presos.map((id) => `<#${id}>`).join(' '), 500)}`;
         }
       }
@@ -329,7 +334,7 @@ function criarContexto({ client, db, pasta, modulos, agora = Date.now }) {
       const venceu = t.expira_em != null && t.expira_em <= agora();
       if (t.tipo === 'ban') {
         if (!venceu) continue;
-        const r = await ctx.retirar(guild, t.usuario, 'ban', null, `Fim do prazo do caso #${t.caso}`);
+        const r = await ctx.retirar(guild, t.usuario, 'ban', null, `Fim do prazo do caso #${t.caso}`); if (r.ok) bus.emit('banVencido', { guild, id: t.usuario, caso: t.caso });
         if (!r.ok && /unknown ban/i.test(r.erro)) db.run('DELETE FROM temporarias WHERE guild = ? AND usuario = ? AND tipo = ?', t.guild, t.usuario, 'ban');
         continue;
       }

@@ -134,7 +134,7 @@ function capturar(guild, { membros = true, completo = true, verif = null, agora 
     id: r.id, nome: r.name, cores: [r.colors?.primaryColor ?? r.color ?? 0, r.colors?.secondaryColor ?? null, r.colors?.tertiaryColor ?? null],
     separado: Boolean(r.hoist), mencionavel: Boolean(r.mentionable), permissoes: r.permissions.bitfield.toString(), gerenciado: Boolean(r.managed), bot: r.tags?.botId ?? null,
   }));
-  const canais = canaisDe(guild).sort(porPosicao).map((c) => ({ ...descreverCanal(c),
+  const canais = canaisDe(guild).filter((c) => !guild.client?.ehSala?.(c)).sort(porPosicao).map((c) => ({ ...descreverCanal(c), // sala temporária não entra na cópia
     excecoes: lerExcecoes(c).sort((a, b) => (a.id < b.id ? -1 : 1)).map((o) => ({ id: o.id, tipo: o.tipo, nome: nomeAlvo(o), permitir: o.permitir.toString(), negar: o.negar.toString() })) }));
   const pessoas = {};
   if (membros) {
@@ -650,6 +650,7 @@ function telaRestaurar(ctx, guild, sid, aviso) {
     linha(alt('membros', 'Devolver cargos recriados aos membros'), alt('admin', 'Conceder Administrador', true), alt('apagar', 'Apagar o que sobra', true)),
     linha(botao(`bk:vai:${sid}`, s.op.apagar ? 'Restaurar e apagar sobras' : 'Restaurar', s.op.apagar ? ButtonStyle.Danger : ButtonStyle.Success, nada && !s.op.apagar), botao('bk:lista', 'Cancelar'))] };
 }
+const aberto = (ctx, i) => { if (ctx.fechado?.(i.guildId)) throw new Error('O servidor está fechado, com os canais escondidos. Use `/servidor reabrir` antes.'); };
 async function abrirRestauracao(ctx, i, id) {
   const l = obter(ctx, i.guildId, id);
   if (!l) throw new Error('Esse backup não existe mais.');
@@ -788,7 +789,7 @@ async function montarVerificacao(ctx, guild, copia, mapa) {
   const falta = !voz || !texto || !cargo ? 'faltou um canal ou cargo' : voz.type !== C.GuildVoice || !voz.nsfw ? 'o canal de voz não ficou +18' : !cargo.editable ? 'o cargo verificado está acima do meu'
     : cargo.permissions.any(BITS_PERIGO) ? 'o cargo verificado tem permissões de administração' : !cargo.permissions.has(P.ViewChannel) ? 'o cargo verificado não vê os canais' : todos.permissions.has(P.ViewChannel) ? '@everyone ainda vê os canais'
       : !voz.permissionsFor(todos)?.has([P.ViewChannel, P.Connect]) || !texto.permissionsFor(todos)?.has(P.ViewChannel) ? '@everyone não alcança os canais de verificação' : !guild.members.me.permissions.has([P.ManageRoles, P.MoveMembers]) ? 'faltam "Gerenciar cargos" e "Mover membros" no meu cargo' : null;
-  if (falta) return `A verificação +18 ficou **desligada**: ${falta}. Rode \`/configurar\`.`;
+  if (falta) return `A verificação +18 ficou **desligada**: ${falta}. Rode \`/verificacao configurar\`.`;
   const varios = (l, cache) => l.map((y) => mapa.get(y)).filter((y) => cache.has(y));
   const limitado = guild.roles.cache.has(id('limitadoId')) ? id('limitadoId') : undefined;
   const estado = { criadoEm: ctx.agora(), prazo: x.prazo, acao: x.acao, lembrados: [], backup: { everyone: x.everyone, cargos: varios(x.cargos, guild.roles.cache), canais: varios(x.canais, guild.channels.cache) }, verificadoId: cargo.id, vozId: voz.id, textoId: texto.id, ...(limitado ? { limitadoId: limitado } : {}), ativo: true };
@@ -906,7 +907,7 @@ async function montar(ctx, guild, dizer = async () => {}) {
   });
   // Verificação só com a estrutura inteira no lugar; se faltou algo, a próxima tentativa liga.
   if (conf.ajustar && !erros.length) { const a = await etapa('Verificação +18…', () => montarVerificacao(ctx, guild, copia, r.mapa)); if (a) avisos.add(a); }
-  else if (copia.verif?.ativo && !ctx.verif(guild.id)) avisos.add(conf.ajustar ? 'A verificação +18 só é ligada quando a montagem terminar sem falhas. Toque em Continuar.' : 'Não montei a verificação +18, porque "Ajustar o que já existe" estava desligado. Rode `/configurar`.');
+  else if (copia.verif?.ativo && !ctx.verif(guild.id)) avisos.add(conf.ajustar ? 'A verificação +18 só é ligada quando a montagem terminar sem falhas. Toque em Continuar.' : 'Não montei a verificação +18, porque "Ajustar o que já existe" estava desligado. Rode `/verificacao configurar`.');
   const ex = await etapa('Extras…', () => montarExtras(ctx, guild, copia, r.mapa, op, motivo, dizer)); ex?.avisos.forEach((a) => avisos.add(a));
   const bots = await etapa('Bots…', () => anotarBots(ctx, guild, copia, r.mapa)) ?? [];
   if (erros.length) seguir();
@@ -1091,7 +1092,7 @@ module.exports = {
     async executar(i, ctx) {
       const sub = i.options.getSubcommand();
       if (sub === 'listar') return i.editReply(telaLista(ctx, i.guildId));
-      if (sub === 'criar') { const r = await salvarCopia(ctx, i.guild, { autor: i.user.id, nome: i.options.getString('nome') }); return i.editReply(telaLista(ctx, i.guildId, `✅ Backup #${r.id} criado.`)); }
+      if (sub === 'criar') { aberto(ctx, i); const r = await salvarCopia(ctx, i.guild, { autor: i.user.id, nome: i.options.getString('nome') }); return i.editReply(telaLista(ctx, i.guildId, `✅ Backup #${r.id} criado.`)); }
       soDono(i);
       if (sub === 'importar') {
         const a = i.options.getAttachment('arquivo');
@@ -1124,7 +1125,7 @@ module.exports = {
     if (['rest', 'baixar', 'prot', 'apagar', 'apagar2', 'op', 'vai'].includes(acao)) soDono(i);
     if (acao === 'lista') return i.update(telaLista(ctx, i.guildId));
     if (acao === 'ver') { const l = obter(ctx, i.guildId, i.values[0]); return i.update(l ? telaCopia(ctx, l) : telaLista(ctx, i.guildId, 'Esse backup não existe mais.')); }
-    if (acao === 'criar') { await i.deferUpdate(); const r = await salvarCopia(ctx, i.guild, { autor: i.user.id }); return i.editReply(telaLista(ctx, i.guildId, `✅ Backup #${r.id} criado.`)); }
+    if (acao === 'criar') { aberto(ctx, i); await i.deferUpdate(); const r = await salvarCopia(ctx, i.guild, { autor: i.user.id }); return i.editReply(telaLista(ctx, i.guildId, `✅ Backup #${r.id} criado.`)); }
     if (acao === 'baixar') { await i.deferReply({ flags: 64 }); return i.editReply(arquivo(ctx, i.guild, a)); }
     if (acao === 'prot') { ctx.db.run('UPDATE backup_copias SET protegido = CASE WHEN protegido > 0 THEN 0 ELSE 2 END WHERE guild = ? AND id = ?', i.guildId, Number(a)); const l = obter(ctx, i.guildId, a); return i.update(l ? telaCopia(ctx, l) : telaLista(ctx, i.guildId)); }
     if (acao === 'apagar') return i.update(await apagar(ctx, i, a));
@@ -1140,7 +1141,7 @@ module.exports = {
     if (acao === 'op') { if (['membros', 'admin', 'apagar'].includes(b)) s.op[b] = !s.op[b]; return i.update(telaRestaurar(ctx, i.guild, a)); }
     if (acao === 'vai') {
       if (ctx.ocupado(i.guildId)) return i.update(telaRestaurar(ctx, i.guild, a, '⚠️ Já há uma operação em andamento.'));
-      sessoes.delete(a);
+      aberto(ctx, i); sessoes.delete(a);
       await i.update({ content: 'Restaurando… Pode demorar alguns minutos.', embeds: [], components: [] });
       return ctx.comTrava(i.guildId, 'restauração de backup', async () => {
         const copia = abrirCopia(ctx, i.guildId, s.copia);
@@ -1153,8 +1154,8 @@ module.exports = {
       });
     }
   },
-  eventos: Object.fromEntries([...['channelCreate', 'channelDelete', 'roleCreate', 'roleDelete'].map((e) => [e, (ctx, x) => marcar(ctx, x.guild)]),
-    ...['channelUpdate', 'roleUpdate'].map((e) => [e, (ctx, a, b) => { if (!ctx.ehContador?.(b.id)) marcar(ctx, b.guild); }]), ['guildUpdate', (ctx, a, b) => marcar(ctx, b)], ['guildDelete', (ctx, g) => { sujos.delete(g.id); }],
+  eventos: Object.fromEntries([...['channelCreate', 'channelDelete', 'roleCreate', 'roleDelete'].map((e) => [e, (ctx, x) => (e.startsWith('channel') && x.guild && ctx.client.ehSala?.(x) ? null : marcar(ctx, x.guild))]),
+    ...['channelUpdate', 'roleUpdate'].map((e) => [e, (ctx, a, b) => { if (!ctx.ehContador?.(b.id) && !(b.type === C.GuildVoice && ctx.client.ehSala?.(b))) marcar(ctx, b.guild); }]), ['guildUpdate', (ctx, a, b) => marcar(ctx, b)], ['guildDelete', (ctx, g) => { sujos.delete(g.id); }],
     ['guildMemberAdd', (ctx, m) => (m.user.bot ? botChegou(ctx, m.guild, m.id) : null)],
     ['roleCreate', (ctx, r) => { marcar(ctx, r.guild); return r.tags?.botId ? botChegou(ctx, r.guild, r.tags.botId) : null; }]]),
   tarefas: [{ cada: MIN, fn: varrer }],

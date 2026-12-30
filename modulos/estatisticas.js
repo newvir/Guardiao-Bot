@@ -263,7 +263,7 @@ async function aplicarRegra(ctx, guild, x) {
   }
   // Só tira de quem recebeu do bot. Quem ganhou o cargo de um administrador fica com ele.
   if (!r.permanente) for (const id of ganhos) {
-    if (ok.has(id)) continue; if (vezes >= LIMITE) break; const m = guild.members.cache.get(id) ?? await guild.members.fetch(id).catch(() => null);
+    if (ok.has(id)) continue; if (vezes >= LIMITE) break; let m = guild.members.cache.get(id); if (!m) try { m = await ctx.buscarMembro(guild, id); } catch { continue; }
     if (m?.roles.cache.has(cargo.id)) { vezes++; if (!await m.roles.remove(cargo, 'Deixou de atingir a atividade').then(() => true, () => false)) continue; tirou++; } ctx.db.run('DELETE FROM estatisticas_ganhos WHERE regra = ? AND usuario = ?', x.id, id);
   }
   const canal = guild.channels.cache.get(ctx.cfg(guild.id, 'estatisticas').canalCargos);

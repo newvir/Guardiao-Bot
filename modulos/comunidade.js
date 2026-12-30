@@ -86,7 +86,8 @@ async function componenteAnuncio(i, ctx, acao, id) {
 }
 async function soltarAnuncios(ctx) {
   for (const a of ctx.db.all("SELECT * FROM comunidade_anuncios WHERE estado = 'agendado' AND em <= ?", ctx.agora())) {
-    const guild = ctx.client.guilds.cache.get(a.guild); if (!guild?.available) continue;
+    const guild = ctx.client.guilds.cache.get(a.guild); if (!guild?.available || ctx.fechado?.(a.guild)) continue; // com o servidor fechado, ninguém veria
+    if (ctx.agora() - a.em > DIA) { ctx.db.run("UPDATE comunidade_anuncios SET estado = 'falhou' WHERE id = ?", a.id); await ctx.alertar(guild, 'Anúncio agendado não saiu', `O anúncio nº ${a.id}, para <#${a.canal}>, era para ${quando(a.em)}, e o servidor estava fechado ou o bot, desligado. Já passou de um dia, então não publiquei. Crie de novo com \`/anuncio criar\`.`); continue; }
     // Marca antes de enviar: cair no meio pode perder um anúncio, mas nunca marca todo mundo duas vezes.
     ctx.db.run("UPDATE comunidade_anuncios SET estado = 'falhou' WHERE id = ?", a.id);
     try { let im = null; if (a.ext) { try { im = fs.readFileSync(arqImagem(ctx, a.id)); } catch { /* sem a imagem, vai só o texto */ } } const m = await publicarAnuncio(ctx, guild, a, im); ctx.db.run("UPDATE comunidade_anuncios SET estado = 'publicado', mensagem = ? WHERE id = ?", m.id, a.id); } catch (e) { await ctx.alertar(guild, 'Anúncio agendado não saiu', `O anúncio nº ${a.id}, para <#${a.canal}>, falhou: ${e.message}. Crie de novo com \`/anuncio criar\`.`); }
@@ -195,9 +196,9 @@ async function comandoLembrete(i, ctx) {
 }
 async function soltarLembretes(ctx) {
   for (const l of ctx.db.all('SELECT * FROM comunidade_lembretes WHERE em <= ? LIMIT 200', ctx.agora())) {
-    const guild = ctx.client.guilds.cache.get(l.guild); if (guild && !guild.available) continue; const passo = REPETE[l.repete]?.[1];
+    const guild = ctx.client.guilds.cache.get(l.guild); if (guild && !guild.available) continue; let m = null; if (guild) try { m = await ctx.buscarMembro(guild, l.usuario); } catch { continue; } /* rede fora: o lembrete espera a próxima volta */ const passo = REPETE[l.repete]?.[1];
     if (passo && guild) { let em = l.em; while (em <= ctx.agora()) em += passo; ctx.db.run('UPDATE comunidade_lembretes SET em = ? WHERE id = ?', em, l.id); } else ctx.db.run('DELETE FROM comunidade_lembretes WHERE id = ?', l.id);
-    if (!guild) continue; const m = await guild.members.fetch(l.usuario).catch(() => null); if (!m) { ctx.db.run('DELETE FROM comunidade_lembretes WHERE id = ?', l.id); continue; }
+    if (!guild) continue; if (!m) { ctx.db.run('DELETE FROM comunidade_lembretes WHERE id = ?', l.id); continue; }
     const embeds = [ctx.embed('⏰ Lembrete', l.texto)]; const canal = l.canal && guild.channels.cache.get(l.canal);
     // Direto, sem ctx.dm: aquele caminho copia a mensagem para a equipe, e lembrete é particular.
     try { if (canal && !m.isCommunicationDisabled() && canal.permissionsFor(m)?.has([P.ViewChannel, canal.isThread() ? P.SendMessagesInThreads : P.SendMessages]) && !ctx.emQuarentena(guild.id, m.id)) await canal.send({ content: `<@${m.id}>`, embeds, allowedMentions: { users: [m.id] } }); else await m.user.send({ embeds }); } catch (e) { console.error(`[${guild.name}] lembrete: ${e.message}`); if (passo && e.code === 50007) ctx.db.run('DELETE FROM comunidade_lembretes WHERE id = ?', l.id); }

@@ -9,7 +9,7 @@ const { MIN, HORA, DIA, dormir, usar, limpo, defeitos, vezes, foto, golpe } = re
 const { P } = R;
 const canalDe = (g, nome) => [...g.channels.values()].find((c) => c.name === nome);
 const cargoDe = (g, nome) => [...g.roles.values()].find((r) => r.name === nome);
-const configurar = async (m, op = {}, u = m.admin, onde = m.geral) => m.d.clicar(u, await m.d.usarComando(u, onde, 'configurar', op), 'Aplicar');
+const configurar = async (m, op = {}, u = m.admin, onde = m.geral) => m.d.clicar(u, await m.d.usarComando(u, onde, 'verificacao configurar', op), 'Aplicar');
 // O que cada cargo, sozinho, pode em cada canal. Nomes no lugar de IDs, para comparar servidores.
 function efetivo(d, g, { sem = [] } = {}) {
   const r = {}; const nome = (c) => `${c.parent_id ? `${g.channels.get(c.parent_id).name}/` : ''}${c.name}`;
@@ -49,7 +49,7 @@ describe('anti-nuke', () => {
   test('operações do próprio bot não disparam', usar({}, async (m) => {
     const { d, g, admin, dono, geral } = m; await m.instalar(); const r = await d.usarComando(dono, geral, 'antinuke'); for (const k of ['pessoas', 'resto']) await d.escolher(dono, r, `an:modo:${k}`, 'agir');
     for (const c of m.canais) await d.enviarMensagem(m.ana, c, `papo sobre ${c.name}`); await d.usarComando(admin, geral, 'limpar usuario', { usuario: m.ana }); await d.clicar(admin, await d.usarComando(admin, geral, 'trancar servidor', { motivo: 'x' }), 'Trancar tudo'); await d.usarComando(admin, geral, 'destrancar servidor'); await d.usarComando(admin, geral, 'panico ligar'); await d.usarComando(admin, geral, 'panico desligar');
-    await configurar(m); await d.clicar(admin, await d.usarComando(admin, geral, 'remover-verificacao'), 'Remover'); assert.equal(vezes(await m.alertas(), /surto #/), 0); assert.equal(m.bot.db.all('SELECT * FROM antinuke_surtos').length, 0); assert.ok(g.members.get(admin.id).roles.length); limpo(m);
+    await configurar(m); await d.clicar(admin, await d.usarComando(admin, geral, 'verificacao remover'), 'Remover'); assert.equal(vezes(await m.alertas(), /surto #/), 0); assert.equal(m.bot.db.all('SELECT * FROM antinuke_surtos').length, 0); assert.ok(g.members.get(admin.id).roles.length); limpo(m);
   }));
 });
 
@@ -67,7 +67,7 @@ describe('/backup', () => {
     const c = await d.usarComando(admin, geral, 'config'); assert.ok(!c.falhou); const nForuns = [...g.channels.values()].filter((x) => x.type === 15).length; await d.enviarDM(ana, 'socorro'); assert.equal([...g.channels.values()].filter((x) => x.type === 15).length, nForuns, 'criou outro fórum'); assert.ok([...g.channels.values()].some((x) => x.type === 11 && x.parent_id === m.cfg('atendimento').canal));
     assert.ok(g.members.get(ana.id).roles.includes(cargoDe(g, 'VIP').id)); await d.entrarVoz(g, ana, e.vozId); assert.ok(g.members.get(ana.id).roles.includes(e.verificadoId)); assert.ok(m.ve(ana, geral));
     assert.match((await d.usarComando(admin, geral, 'destrancar canal', { canal: canalDe(g, 'vip') })).texto, /🔓 1 canal com as permissões de antes/); assert.ok(d.tem(g, ana.id, 'SendMessages', canalDe(g, 'vip')) || !m.ve(ana, canalDe(g, 'vip'))); await d.usarComando(admin, geral, 'perdoar quarentena', { usuario: preso, motivo: 'ok' }); assert.deepEqual(g.members.get(preso.id).roles, [cargoDe(g, 'VIP').id]);
-    assert.match((await d.usarComando(admin, geral, 'remover-verificacao').then((x) => d.clicar(admin, x, 'Remover'))).texto, /removida/); assert.ok(mod); limpo(m);
+    assert.match((await d.usarComando(admin, geral, 'verificacao remover').then((x) => d.clicar(admin, x, 'Remover'))).texto, /removida/); assert.ok(mod); limpo(m);
   }));
 });
 

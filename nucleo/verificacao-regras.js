@@ -138,7 +138,7 @@ async function configurar(guild, op, salvar) {
     return estado;
   } catch (e) {
     const erros = await remover(guild, estado, false, salvar);
-    throw new Error(`${e.message} ${erros.length ? `Não consegui desfazer: ${erros.join('; ')}. Use /remover-verificacao.` : 'Desfiz tudo o que tinha mudado.'}`);
+    throw new Error(`${e.message} ${erros.length ? `Não consegui desfazer: ${erros.join('; ')}. Use /verificacao remover.` : 'Desfiz tudo o que tinha mudado.'}`);
   }
 }
 
@@ -197,12 +197,13 @@ async function aoMudarVoz(antes, depois, estado, receber = async () => false) {
   return resultado;
 }
 
-function vencidos(guild, estado, agora = Date.now()) {
+// desde: de quando conta o prazo de quem teve de recomeçar (reverificação, saída da quarentena).
+function vencidos(guild, estado, agora = Date.now(), desde = new Map()) {
   if (!estado?.ativo || estado.acao === 'nada') return [];
   return [...guild.members.cache.values()].filter((m) => !m.user.bot
     && m.id !== guild.ownerId
     && m.joinedTimestamp > estado.criadoEm
-    && agora - m.joinedTimestamp >= estado.prazo * HORA
+    && agora - Math.max(m.joinedTimestamp, desde.get(m.id) ?? 0) >= estado.prazo * HORA
     && !m.roles.cache.has(estado.verificadoId)
     && !(estado.limitadoId && m.roles.cache.has(estado.limitadoId))
     && !m.permissions.any([P.ManageGuild, P.KickMembers, P.ManageMessages]));

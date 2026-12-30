@@ -18,6 +18,7 @@ const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 // ---------- operações: { t:'exc'|'cargo'|'nsfw'|'apagarCanal'|'apagarCargo' } ----------
 async function aplicarOp(ctx, guild, o, motivo) {
   if (o.t === 'exc') return ctx.excecoes.aplicar(guild, o, motivo);
+  if (o.t === 'volta') { const x = reverter(ctx, guild, o.de); return x ? ctx.excecoes.aplicar(guild, x, motivo) : null; }
   if (o.t === 'nsfw') { const c = guild.channels.cache.get(o.canal); if (!c) throw new Error('o canal não existe mais'); return c.edit({ nsfw: o.valor, reason: motivo }); }
   if (o.t === 'cargo') { const r = guild.roles.cache.get(o.id); if (!r) throw new Error('o cargo não existe mais'); return r.setPermissions(o.permissoes ?? (r.permissions.bitfield & ~o.tirar) | o.dar, motivo); }
   if (o.t === 'apagarCanal') {
@@ -33,9 +34,16 @@ async function aplicarOp(ctx, guild, o, motivo) {
   }
   throw new Error('operação desconhecida');
 }
+// Desfaz só o que a mudança fez e ainda está como ela deixou: o que alguém mexeu depois (acesso, tranca) fica. null: nada a voltar.
+function reverter(ctx, guild, o) {
+  const c = guild.channels.cache.get(o.canal); if (!c || (o.tipo === OverwriteType.Role && !guild.roles.cache.has(o.alvo))) return null; const zero = { permitir: 0n, negar: 0n }; const a = ctx.excecoes.ler(c).find((x) => x.id === o.alvo) ?? zero; const antes = o.antes ?? zero;
+  const meu = ((o.permitir ^ antes.permitir) | (o.negar ^ antes.negar)) & ~((a.permitir ^ o.permitir) | (a.negar ^ o.negar)); if (!meu) return null; let permitir = (a.permitir & ~meu) | (antes.permitir & meu); const negar = (a.negar & ~meu) | (antes.negar & meu);
+  if (o.alvo === guild.id && (permitir & ~a.permitir & P.ViewChannel) && ctx.naoReabrir(c)) permitir &= ~P.ViewChannel;
+  return { t: 'exc', canal: o.canal, alvo: o.alvo, tipo: o.tipo, permitir, negar, apagar: !o.antes && !(permitir | negar), antes: a };
+}
 // O contrário de cada operação, com base no que existia antes.
 function inverso(guild, o) {
-  if (o.t === 'exc') return o.antes ? { ...o, apagar: false, permitir: o.antes.permitir, negar: o.antes.negar, antes: null } : { ...o, apagar: true, permitir: 0n, negar: 0n, antes: null };
+  if (o.t === 'exc') return { t: 'volta', canal: o.canal, de: { canal: o.canal, alvo: o.alvo, tipo: o.tipo, permitir: o.permitir, negar: o.negar, antes: o.antes } };
   if (o.t === 'nsfw') return { ...o, valor: !o.valor };
   // Relativo: desfazer não pode apagar mudanças feitas depois no mesmo cargo.
   if (o.t === 'cargo') { const a = guild.roles.cache.get(o.id)?.permissions.bitfield ?? 0n; return { t: 'cargo', id: o.id, dar: a & ~o.permissoes, tirar: o.permissoes & ~a }; }
@@ -261,7 +269,7 @@ async function criarLote(ctx, guild, itens, motivo, andamento = () => {}) {
     }
   } finally { guardar(ctx, guild.id, `Criação em lote (${criados.length} itens)`, criados.reverse()); }
   if (limite) erros.push(`${limite.texto}. Faltou criar ${adiados.size} de ${itens.length} itens`);
-  return { feitos: criados.length, adiados: adiados.size, erros, avisos: [...avisos] };
+  return { feitos: criados.length, ids: criados.map((x) => x.id), adiados: adiados.size, erros, avisos: [...avisos] };
 }
 async function clonar(ctx, guild, plano, nome, motivo) {
   const criados = []; const erros = []; const avisos = new Set(plano.avisos);
@@ -285,24 +293,24 @@ async function auditar(ctx, guild) {
   const completo = await ctx.backup.garantirMembros(guild);
   const doTodos = todos.permissions.bitfield;
   const ruins = doTodos & X.BITS_PERIGO;
-  if (ruins) { add('🔴', '@everyone com permissão perigosa', X.nomesPerigo(ruins), 'Qualquer pessoa que entrar pode usar.'); if (ruins & pode) correcoes.push({ rotulo: 'Tirar permissões perigosas de @everyone', dica: X.nomesPerigo(ruins & pode).join(', '), ops: [{ t: 'cargo', id: guild.id, permissoes: doTodos & ~(ruins & pode) }] }); }
+  if (ruins) { add('🔴', '@everyone com permissão perigosa', X.nomesPerigo(ruins), 'Qualquer pessoa que entrar pode usar.'); if (ruins & pode) correcoes.push({ id: 'todos', rotulo: 'Tirar permissões perigosas de @everyone', dica: X.nomesPerigo(ruins & pode).join(', '), ops: [{ t: 'cargo', id: guild.id, permissoes: doTodos & ~(ruins & pode) }] }); }
   if (doTodos & P.UseExternalApps) {
     add('🟠', '"Usar apps externos" ligado em @everyone', ['@everyone'], 'Apps instalados na conta da pessoa podem postar aqui sem estar no servidor. É muito usado para spam.');
     // Junta com a correção anterior se as duas forem escolhidas: ver aplicação em "corrigir".
-    if (pode & P.UseExternalApps) correcoes.push({ rotulo: 'Desligar "Usar apps externos" em @everyone', dica: 'As respostas desses apps ficam só para quem usou', ops: [{ t: 'cargo', id: guild.id, permissoes: doTodos & ~P.UseExternalApps }] });
+    if (pode & P.UseExternalApps) correcoes.push({ id: 'apps', rotulo: 'Desligar "Usar apps externos" em @everyone', dica: 'As respostas desses apps ficam só para quem usou', ops: [{ t: 'cargo', id: guild.id, permissoes: doTodos & ~P.UseExternalApps }] });
   }
   add('🟠', 'Cargos com poder', cargos.filter((r) => r.id !== guild.id && !r.managed && (r.permissions.bitfield & X.BITS_PERIGO)).sort((a, b) => X.porPosicao(b, a)).map((r) => `<@&${r.id}> (${r.permissions.has(P.Administrator) ? 'Administrador' : X.nomesPerigo(r.permissions.bitfield).join(', ')}${completo ? `; ${r.members.size} pessoas` : ''})`), 'Confira se cada um precisa mesmo disso. Administrador ignora todas as permissões dos canais.');
   add('🟠', 'Bots com Administrador', [...guild.members.cache.values()].filter((m) => m.user.bot && m.id !== guild.members.me.id && m.permissions.has(P.Administrator)).map((m) => `<@${m.id}>`), 'Se o bot for invadido, o servidor cai junto. Dê só o que ele usa.');
   const abertos = canais.map((c) => [c, X.ler(c).find((o) => o.id === guild.id)?.permitir ?? 0n]).map(([c, b]) => [c, b & X.BITS_PERIGO & ~P.Administrator]).filter(([, b]) => b);
   add('🔴', 'Canais em que @everyone tem poder', abertos.map(([c, b]) => `<#${c.id}> (${X.nomesPerigo(b).join(', ')})`), 'A exceção do canal vale para todo mundo.');
   const opsAbertos = abertos.flatMap(([c, b]) => { const o = X.ler(c).find((x) => x.id === guild.id); const tirar = b & X.possoEmCanal(guild); return tirar ? [{ t: 'exc', canal: c.id, alvo: guild.id, tipo: OverwriteType.Role, permitir: o.permitir & ~tirar, negar: o.negar, antes: o }] : []; });
-  if (opsAbertos.length) correcoes.push({ rotulo: 'Tirar poder de @everyone nos canais', dica: plural(opsAbertos.length, 'canal', 'canais'), ops: opsAbertos });
+  if (opsAbertos.length) correcoes.push({ id: 'canais', rotulo: 'Tirar poder de @everyone nos canais', dica: plural(opsAbertos.length, 'canal', 'canais'), ops: opsAbertos });
   const tem = (nome, lista) => { const n = nome.toLowerCase(); return lista.some((p) => { const k = p.toLowerCase(); return /^[\p{L}\p{N}]+$/u.test(k) ? new RegExp(`(?<![\\p{L}\\p{N}])${k}(?![\\p{L}\\p{N}])`, 'u').test(n) : n.includes(k); }); };
   const visivel = (c) => todos.permissionsIn(c).has(P.ViewChannel);
   add('🟠', 'Canais de staff que todos veem', canais.filter((c) => c.type !== C.GuildCategory && visivel(c) && tem(c.name, g.palavrasStaff)).map((c) => `<#${c.id}>`), 'O nome sugere canal interno. Feche em `/permissoes` com "Canal só para estes cargos".');
   const semMarca = canais.filter((c) => c.type !== C.GuildCategory && !c.nsfw && ![v?.vozId, v?.textoId].includes(c.id) && tem(c.name, g.palavras18));
   add('🔴', 'Canais que parecem +18 sem a marca', semMarca.map((c) => `<#${c.id}>`), 'O Discord exige a marca de restrição de idade em conteúdo adulto.');
-  if (semMarca.length && guild.members.me.permissions.has(P.ManageChannels)) correcoes.push({ rotulo: 'Marcar como +18', dica: cortar(semMarca.map((c) => c.name).join(', '), 100), ops: semMarca.map((c) => ({ t: 'nsfw', canal: c.id, valor: true })) });
+  if (semMarca.length && guild.members.me.permissions.has(P.ManageChannels)) correcoes.push({ id: '18', rotulo: 'Marcar como +18', dica: cortar(semMarca.map((c) => c.name).join(', '), 100), ops: semMarca.map((c) => ({ t: 'nsfw', canal: c.id, valor: true })) });
   if (completo) add('⚪', 'Cargos sem ninguém', cargos.filter((r) => r.id !== guild.id && !r.managed && !r.members.size && ![v?.verificadoId, v?.limitadoId, ctx.cfg(guild.id, 'geral').cargoQuarentena].includes(r.id)).map((r) => `<@&${r.id}>`), 'Podem ser antigos. Apague à mão se não usar mais.');
   add('⚪', 'Cargos com nome repetido', [...Map.groupBy(cargos.filter((r) => !r.managed), (r) => chaveNome(r.name)).values()].filter((l) => l.length > 1).map((l) => `${l[0].name} ×${l.length}`), 'Confunde na hora de dar permissão.');
   if (guild.members.me.permissions.has(P.ManageWebhooks)) {
@@ -372,6 +380,7 @@ const bitsTexto = (ctx, op) => {
   return cortar(l.concat(outras ? `mais ${outras}` : []).join(', '), 200);
 };
 function textoOp(ctx, guild, o) {
+  if (o.t === 'volta') { const x = reverter(ctx, guild, o.de); return x ? textoOp(ctx, guild, x) : `<#${o.canal}>: já está diferente, fica como está`; }
   if (o.t === 'nsfw') return `<#${o.canal}>: ${o.valor ? 'marcar' : 'desmarcar'} +18`;
   if (o.t === 'cargo') { const a = guild.roles.cache.get(o.id)?.permissions.bitfield ?? 0n; const novo = o.permissoes ?? (a & ~o.tirar) | o.dar; const n = (x) => Object.entries(P).filter(([k, b]) => (x & b) && k !== 'ManageEmojisAndStickers').length; return `${o.id === guild.id ? '@everyone' : `<@&${o.id}>`}: ganha ${n(novo & ~a)} e perde ${n(a & ~novo)} permissões gerais`; }
   if (o.t === 'apagarCanal') return `apagar <#${o.id}>`; if (o.t === 'apagarCargo') return `apagar <@&${o.id}>`;
@@ -427,6 +436,7 @@ async function aplicar(i, ctx, s, cod) {
   const p = s.plano;
   if (!p || p.cod !== cod) return i.update(telaAcao(ctx, i, s, 'Essa prévia expirou. Faça de novo.'));
   if (ctx.ocupado(i.guildId)) return i.reply({ content: 'Já há uma operação em andamento. Tente daqui a pouco.', flags: 64 });
+  if (ctx.fechado?.(i.guildId)) return i.reply({ content: 'O servidor está fechado. Use `/servidor reabrir` antes.', flags: 64 });
   s.plano = null; const motivo = cortar(`Estrutura: ${i.user.tag}`, 400);
   await i.update({ content: 'Trabalhando…', embeds: [], components: [] });
   return ctx.comTrava(i.guildId, p.titulo, async () => {
@@ -538,5 +548,5 @@ module.exports = {
       for (const [tab, col] of [['estrutura_modelos', 'excecoes'], ['estrutura_desfazer', 'ops']]) for (const l of ctx.db.all(`SELECT id, ${col} AS v FROM ${tab} WHERE guild = ?`, guild.id)) if (trocar(l.v) !== l.v) ctx.db.run(`UPDATE ${tab} SET ${col} = ? WHERE id = ?`, trocar(l.v), l.id);
     });
   },
-  interpretar, acesso, criarLote, clonar, planoCargo, planoExcecoes, planoClone, auditar, juntar, aplicarTudo, sessoes,
+  interpretar, acesso, criarLote, clonar, planoCargo, planoExcecoes, planoClone, auditar, juntar, aplicarTudo, reverter, aplicarOp, textoOp, expandir, serializar, desserializar, sessoes,
 };

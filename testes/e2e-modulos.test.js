@@ -28,7 +28,7 @@ describe('varredura', () => {
     const alvos = Object.fromEntries(['avisar', 'silenciar', 'expulsar', 'banir', 'softban', 'quarentena'].map((s) => [s, p(`alvo-${s}`)]));
     for (const [s, u] of Object.entries(alvos)) assert.match((await cmd(admin, `punir ${s}`, { usuario: u, motivo: 'teste' })).texto, /Caso/);
     const menor = await cmd(admin, 'punir menor-de-idade', { usuario: p('menor') }); await d.clicar(admin, menor, 'Banir com prazo');
-    await cmd(admin, 'perdoar banimento', { id: alvos.banir.id, motivo: 'ok' }); await cmd(admin, 'perdoar silenciamento', { usuario: alvos.silenciar, motivo: 'ok' }); await cmd(admin, 'perdoar quarentena', { usuario: alvos.quarentena, motivo: 'ok' }); await cmd(admin, 'perdoar caso', { numero: 1, motivo: 'ok' });
+    await cmd(admin, 'perdoar banimento', { id: alvos.banir.id, motivo: 'ok' }); await cmd(admin, 'perdoar silenciamento', { usuario: alvos.silenciar, motivo: 'ok' }); await cmd(admin, 'perdoar quarentena', { usuario: alvos.quarentena, motivo: 'ok' }); await cmd(admin, 'caso anular', { numero: 1, motivo: 'ok' });
     await cmd(mod, 'historico', { usuario: alvos.banir }); await cmd(admin, 'caso ver', { numero: 2 }); await cmd(admin, 'caso editar', { numero: 2, motivo: 'novo' }); await cmd(admin, 'caso anular', { numero: 2, motivo: 'erro' });
     await cmd(mod, 'nota adicionar', { usuario: ana, texto: 'nota' }); await cmd(mod, 'nota listar', { usuario: ana }); await cmd(mod, 'nota apagar', { numero: 1 });
     for (const t of ['um', 'dois']) await d.enviarMensagem(ana, canais[0], t);
@@ -54,10 +54,13 @@ describe('varredura', () => {
     await cmd(mod, 'atendimento abrir', { usuario: ana, mensagem: 'oi' }); await cmd(mod, 'atendimento lista'); await cmd(mod, 'atendimento transcricao', { usuario: ana, formato: 'html' }); await cmd(mod, 'atendimento bloquear', { usuario: ana, motivo: 'chega', duracao: '1h' }); await cmd(mod, 'atendimento desbloquear', { usuario: ana }); await cmd(mod, 'atendimento fechar', { usuario: ana });
     await cmd(dono, 'atendimento ligar-apelacao', { servidor: 'nada' }, { recusa: /Não achei/ }); await cmd(dono, 'atendimento desligar-apelacao'); assert.deepEqual(await d.autocompletar(dono, geral, 'atendimento ligar-apelacao', { servidor: '' }, 'servidor'), []);
     await cmd(admin, 'auditoria', { periodo: '30d' });
+    await cmd(ana, 'minhas-tags'); await cmd(mod, 'punidos'); await cmd(admin, 'trancar canal', { motivo: 'x', canal: canais[2], duracao: '1h' }); await cmd(mod, 'trancar lista'); await cmd(admin, 'destrancar canal', { canal: canais[2] }); await cmd(admin, 'atendimento painel'); await cmd(ana, 'falar-com-equipe'); await cmd(admin, 'cargo varios', { cargo: cor, acao: 'dar' });
+    await cmd(admin, 'sala configurar'); await cmd(ana, 'sala ajustar', {}, { recusa: /Entre na sua sala/ }); await cmd(admin, 'sala desligar'); await cmd(mod, 'evento criar', { titulo: 'Noite', quando: '3h' }); await cmd(ana, 'evento lista'); await cmd(mod, 'evento cancelar', { numero: 1 });
+    await cmd(mod, 'sorteio criar', { premio: 'Nitro', duracao: '1h' }); await cmd(mod, 'sorteio lista'); await cmd(mod, 'sorteio refazer', { numero: 1 }, { recusa: /não terminou/ }); await cmd(mod, 'sorteio sortear-ja', { numero: 1 }); await cmd(mod, 'sorteio cancelar', { numero: 1 }, { recusa: /já acabou/ });
     await cmd(dono, 'arquivo ligar'); await cmd(dono, 'arquivo status'); await cmd(dono, 'arquivo configurar', { guardar_por_dias: 30, alternar_canal: canais[5], alternar_pessoa: ana }); await cmd(dono, 'arquivo exportar'); await cmd(dono, 'arquivo apagar-dados'); await cmd(dono, 'arquivo desligar');
     // verificação por último: ela esconde os canais
-    await cmd(admin, 'status', {}, { recusa: /não está configurada/ });
-    await d.clicar(admin, await cmd(admin, 'configurar', { acesso_limitado: true }), 'Aplicar'); await cmd(admin, 'status'); await cmd(admin, 'canal-livre', { canal: canais[4], liberar: true }); await cmd(admin, 'reverificar', { membro: ana }); await d.clicar(admin, await cmd(admin, 'remover-verificacao'), 'Remover');
+    await cmd(admin, 'verificacao status', {}, { recusa: /não está configurada/ });
+    await d.clicar(admin, await cmd(admin, 'verificacao configurar', { acesso_limitado: true }), 'Aplicar'); await cmd(admin, 'verificacao status'); await cmd(admin, 'verificacao aprovar', { pessoa: p('sem-microfone'), motivo: 'vi pela câmera' }); await cmd(admin, 'verificacao canal-livre', { canal: canais[4], liberar: true }); await cmd(admin, 'verificacao reverificar', { membro: ana }); await d.clicar(admin, await cmd(admin, 'verificacao remover'), 'Remover');
 
     const todos = [...m.bot.mods.mapa.values()].filter((x) => !['estrutura', 'backup', 'antinuke', 'servidor', 'visual', 'estatisticas', 'boasvindas', 'aniversarios', 'comunidade', 'automacao', 'perfil', 'montagem', 'recepcao'].includes(x.nome)).flatMap((x) => x.comandos.flatMap((c) => { const j = c.dados.toJSON(); const s = j.options?.filter((o) => o.type === 1) ?? []; return s.length ? s.map((o) => `${j.name} ${o.name}`) : [j.name]; }));
     assert.deepEqual(todos.filter((x) => !feitos.has(x)), [], 'comandos não testados');
@@ -68,7 +71,7 @@ describe('varredura', () => {
     const estado = () => foto(g) + JSON.stringify([[...g.members].map(([id, x]) => [id, x.roles, x.communication_disabled_until]), [...g.bans], m.bot.db.all('SELECT * FROM config'), m.bot.db.all('SELECT COUNT(*) AS n FROM casos')]);
     let n = 0; const ja = new Set();
     for (const x of vistos) for (const c of componentes(x).filter((y) => y.custom_id && y.type !== 1)) {
-      const k = c.custom_id.replace(/\d{17,20}|:[a-z0-9]{10,}/g, '#'); if (ja.has(k) || /^(vf:cargo|limitado|en:des|ch:)/.test(k)) continue; ja.add(k); n++;
+      const k = c.custom_id.replace(/\d{17,20}|:[a-z0-9]{10,}/g, '#'); if (ja.has(k) || /^(vf:cargo|limitado|en:des|ch:|ev:|so:|at:falar)/.test(k)) continue; ja.add(k); n++;
       const antes = estado(); const r = await d.forjar(ana, { ...x, channel_id: geral.id }, c);
       assert.ok(r.tipo, `${c.custom_id} não respondeu`); if (c.custom_id !== 'cfg:ajuda') { assert.equal(r.modal, null, `${c.custom_id} abriu modal para quem não pode`); assert.match(r.texto, /Só |permissão|expirad|equipe|^Cancelado|de quem usou/, `${c.custom_id}: ${r.texto}`); }
       assert.equal(estado(), antes, `${c.custom_id} mudou algo`);
@@ -160,7 +163,7 @@ describe('atendimento', () => {
 describe('raid e pânico', () => {
   const raid = async (m, n = 30) => { const l = []; for (let k = 0; k < n; k++) { const u = m.d.criarUsuario({ nome: `raider${k}`, idadeConta: DIA }); l.push(u); await m.d.entrarMembro(m.g, u, { esperar: false }); } await m.d.quieto(150); return l; };
   test('30 contas: um alerta; pânico pelo botão restaura exatamente, com reinício no meio', usar({}, async (m) => {
-    const { d, g, admin, geral } = m; await m.instalar(); await d.clicar(admin, await d.usarComando(admin, geral, 'configurar'), 'Aplicar'); const e = m.ctx.verif(g.id); const antes = foto(g); const verif = JSON.stringify([g.channels.get(e.vozId), g.channels.get(e.textoId).permission_overwrites]);
+    const { d, g, admin, geral } = m; await m.instalar(); await d.clicar(admin, await d.usarComando(admin, geral, 'verificacao configurar'), 'Aplicar'); const e = m.ctx.verif(g.id); const antes = foto(g); const verif = JSON.stringify([g.channels.get(e.vozId), g.channels.get(e.textoId).permission_overwrites]);
     await raid(m); assert.equal(vezes(await m.alertas(), /Possível raid/), 1);
     const al = (await m.lerCanal('canalAlertas')).find((x) => /Possível raid/.test(textoDe(x))); await d.clicar(admin, al, 'Ligar modo pânico'); assert.notEqual(foto(g), antes); assert.ok(g.features.includes('INVITES_DISABLED'));
     assert.equal(JSON.stringify([g.channels.get(e.vozId), g.channels.get(e.textoId).permission_overwrites]), verif, 'pânico mexeu na verificação');
@@ -181,7 +184,7 @@ describe('raid e pânico', () => {
 
 describe('quarentena', () => {
   test('cargos voltam certinho; não se verifica nem escapa saindo', usar({ antes: (d, g) => ({ a: d.criarCargo(g, { nome: 'A' }), b: d.criarCargo(g, { nome: 'B' }), nitro: d.criarCargo(g, { nome: 'Booster', managed: true, tags: { premium_subscriber: null } }) }) }, async (m) => {
-    const { d, g, admin, ana, geral, a, b, nitro } = m; await m.instalar(); await d.clicar(admin, await d.usarComando(admin, geral, 'configurar', { acesso_limitado: true }), 'Aplicar'); const e = m.ctx.verif(g.id); const painel = d.msgsDe(e.textoId)[0];
+    const { d, g, admin, ana, geral, a, b, nitro } = m; await m.instalar(); await d.clicar(admin, await d.usarComando(admin, geral, 'verificacao configurar', { acesso_limitado: true }), 'Aplicar'); const e = m.ctx.verif(g.id); const painel = d.msgsDe(e.textoId)[0];
     const mm = () => g.members.get(ana.id); for (const c of [a, b]) await d.darCargoComo(m.dono, g, ana, c); mm().roles.push(nitro.id); d.emitir('GUILD_MEMBER_UPDATE', { guild_id: g.id, ...d.membro(g, ana.id) }, { guild: g }); await d.quieto(); const antes = [...mm().roles].sort();
     await d.usarComando(admin, geral, 'punir quarentena', { usuario: ana, motivo: 'x' }); assert.deepEqual(mm().roles.filter((x) => antes.includes(x)), [nitro.id]); for (const c of g.channels.values()) assert.ok(!m.ve(ana, c), c.name);
     await assert.rejects(d.entrarVoz(g, ana, e.vozId), /sem acesso/); assert.match((await d.forjar(ana, { ...painel, channel_id: e.textoId }, componentes(painel).find((c) => c.custom_id === 'limitado'), { canal: undefined }).catch((x) => ({ texto: x.message }))).texto, /quarentena|não vê/);
@@ -241,7 +244,7 @@ describe('quando algo dá errado', () => {
     const inst = await m.instalar(); assert.match(inst, /Falta no meu cargo/); const passos = [];
     const cmd = async (n, o, x) => { const r = await d.usarComando(admin, geral, n, o, x); assert.ok(!r.falhou, `/${n} sem resposta`); passos.push(r.texto); return r; };
     for (const s of ['silenciar', 'quarentena', 'expulsar', 'banir']) await cmd(`punir ${s}`, { usuario: m.pessoa(`z-${s}`), motivo: 'x' });
-    await cmd('trancar canal', { canal: canais[0], motivo: 'x' }); await cmd('destrancar canal', { canal: canais[0] }); await cmd('panico ligar'); await cmd('panico desligar'); await cmd('limpar canal', { quantidade: 3, canal: canais[1] }); await cmd('configurar'); await cmd('auditoria'); await cmd('marcacoes auditar'); await cmd('antispam status');
+    await cmd('trancar canal', { canal: canais[0], motivo: 'x' }); await cmd('destrancar canal', { canal: canais[0] }); await cmd('panico ligar'); await cmd('panico desligar'); await cmd('limpar canal', { quantidade: 3, canal: canais[1] }); await cmd('verificacao configurar'); await cmd('auditoria'); await cmd('marcacoes auditar'); await cmd('antispam status');
     if (['ViewChannel', 'SendMessages', 'AttachFiles'].every((x) => m.ve(ana, geral, x))) await golpe(m, ana, canais);
     await d.enviarDM(admin, 'oi equipe'); await m.rodarTarefas(); await d.quieto(120);
     process.off('unhandledRejection', f); assert.deepEqual(quedas, []); assert.deepEqual(d.semResposta, []);
@@ -265,7 +268,7 @@ describe('mais tentativas de quebrar', () => {
     const c = m.pessoa('altera'); for (const [n, k] of canais.slice(0, 5).entries()) { try { await d.enviarMensagem(c, k, '', { anexos: [{ nome: `a${n}.png`, dados: Buffer.alloc(20000 + n * 7, n), largura: 640, altura: 480 }], esperar: false }); } catch { break; } } await d.quieto(120); assert.ok(!g.members.has(c.id), 'imagem alterada escapou'); limpo(m);
   }));
   test('verificado não vê canais da staff; quarentena e softban geram um registro só', usar({ guild: { comunidade: true } }, async (m) => {
-    const { d, g, admin, ana, geral } = m; await m.instalar(); await d.clicar(admin, await d.usarComando(admin, geral, 'configurar'), 'Aplicar'); await d.entrarVoz(g, ana, m.ctx.verif(g.id).vozId); const cat = m.cfg('geral').categoriaStaff; for (const c of g.channels.values()) if (c.parent_id === cat || c.id === cat) assert.ok(!m.ve(ana, c), c.name);
+    const { d, g, admin, ana, geral } = m; await m.instalar(); await d.clicar(admin, await d.usarComando(admin, geral, 'verificacao configurar'), 'Aplicar'); await d.entrarVoz(g, ana, m.ctx.verif(g.id).vozId); const cat = m.cfg('geral').categoriaStaff; for (const c of g.channels.values()) if (c.parent_id === cat || c.id === cat) assert.ok(!m.ve(ana, c), c.name);
     for (const s of ['quarentena', 'softban', 'avisar']) { const u = m.pessoa(`u-${s}`); await d.usarComando(admin, geral, `punir ${s}`, { usuario: u, motivo: 'x' }); assert.equal(m.casos(u).length, 1, s); assert.equal((await m.logs()).filter((x) => x.includes(u.id)).length, 1, s); }
     const fechada = m.pessoa('fechada', { dmFechada: true }); assert.match((await d.usarComando(admin, geral, 'punir avisar', { usuario: fechada, motivo: 'x' })).texto, /não chegou/); limpo(m, { api: [50007] });
   }));

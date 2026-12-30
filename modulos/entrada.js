@@ -341,11 +341,12 @@ const processarPanico = (ctx, guild) => naFila(`p:${guild.id}`, async () => {
   }
   return r;
 });
+const venceu = new Set(); // pânico que terminou pelo prazo, e não pela equipe
 function criarPanico(ctx) {
   return {
     ativo: (guildId) => ['ligando', 'ligado'].includes(lerPanico(ctx, guildId)?.estado),
     async ligar(guild, motivo, autor) {
-      if (ctx.panico.ativo(guild.id)) return { ok: true, ja: true, falhas: [] };
+      if (ctx.panico.ativo(guild.id)) return { ok: true, ja: true, falhas: [] }; venceu.delete(guild.id);
       const m = ctx.cfg(guild.id, 'entrada').panicoMinutos; const agora = ctx.agora();
       ctx.db.run(`INSERT INTO entrada_panico (guild, estado, ligado_em, desliga_em, autor, motivo) VALUES (?, 'ligando', ?, ?, ?, ?)
         ON CONFLICT DO UPDATE SET estado = 'ligando', ligado_em = excluded.ligado_em, desliga_em = excluded.desliga_em, autor = excluded.autor, motivo = excluded.motivo, tentativas = 0, proxima = 0`,
@@ -355,7 +356,7 @@ function criarPanico(ctx) {
       return { ok: mudancas > 0 || !r.falhas.length, mudancas, ...r };
     },
     async desligar(guild, autor) {
-      if (!lerPanico(ctx, guild.id)) return { ok: true, ja: true, falhas: [] };
+      if (autor) venceu.delete(guild.id); if (!lerPanico(ctx, guild.id)) return { ok: true, ja: true, falhas: [] };
       ctx.db.run("UPDATE entrada_panico SET estado = 'desligando', tentativas = 0, proxima = 0 WHERE guild = ?", guild.id);
       await ctx.log(guild, 'Desligando o modo pânico', `**Por:** ${autor ? `<@${autor.id}>` : 'automático'}`);
       const r = await processarPanico(ctx, guild);
@@ -397,6 +398,8 @@ async function executarLimpeza(i, ctx, { alvos, acao }) {
       if (m ? m.user.bot || ctx.ehStaff(m) : ['kick', 'quarentena'].includes(acao)) { pulados++; continue; }
       const r = acao === 'liberar' ? await soltar(ctx, guild, id, i.member, 'Liberado após a raid')
         : await naFila(`q:${guild.id}`, () => ctx.punir(guild, id, acao, i.member, { motivo: 'Limpeza de raid', origem: 'limpeza de raid', silencioso }));
+      // Anota como nossa, para o Liberar desta mesma limpeza conseguir soltar. A quarentena que a equipe der depois continua fora.
+      if (r.ok && acao === 'quarentena') ctx.db.run('INSERT INTO entrada_quarentenas (guild, usuario, caso, desafio) VALUES (?, ?, ?, 0) ON CONFLICT DO UPDATE SET caso = excluded.caso, desafio = 0, tentativas = 0, resposta = NULL', guild.id, id, r.caso);
       if (r.ok) feitos++; else falhas.set(r.erro, (falhas.get(r.erro) ?? 0) + 1);
     }
   } finally { limpando.delete(guild.id); }
@@ -427,6 +430,7 @@ async function aoEntrar(ctx, m) {
   const raid = avaliarRaid(ctx, guild.id, cfg);
   const tarefas = [];
   if (raid.nova) tarefas.push(iniciarRaid(ctx, guild, cfg, raid));
+  else if (raid.n && cfg.raidAcao === 'panico' && venceu.has(guild.id) && !ctx.panico.ativo(guild.id)) tarefas.push(ctx.panico.ligar(guild, 'A raid continuou depois do prazo', null));
   else if (!raid.ativa) tarefas.push(avaliarQuieta(ctx, guild, cfg));
   if (raid.ativa && cfg.raidAcao === 'quarentena') { if (!raid.nova) tarefas.push(quarentenar(ctx, guild, m.id, 'Entrou durante uma possível raid', { silencioso: true })); }
   else if (cfg.ativo && !ctx.emQuarentena(guild.id, m.id)) tarefas.push(tratarSuspeito(ctx, m, cfg, agora, raid.ativa));
@@ -481,7 +485,7 @@ async function verificarPendencias(ctx) {
     const guild = ctx.client.guilds.cache.get(p.guild);
     if (!guild?.available) continue;
     try {
-      if (p.estado !== 'desligando' && p.desliga_em && p.desliga_em <= agora) await ctx.panico.desligar(guild, null);
+      if (p.estado !== 'desligando' && p.desliga_em && p.desliga_em <= agora) { venceu.add(guild.id); await ctx.panico.desligar(guild, null); }
       else if (p.estado !== 'ligado' && p.proxima <= agora) await processarPanico(ctx, guild);
     } catch (e) { console.error(`[${guild.name}] pânico:`, e.message); }
   }
