@@ -414,6 +414,16 @@ Escolha canais ou categorias inteiras e diga:
 
 Canal trancado precisa de `/destrancar` antes. Categoria inclui os canais que estão nela. A tela mostra quem vê agora e avisa se um canal fechado vai ficar aberto. Administradores e os bots que já usavam o canal continuam vendo. Também tem botão de voltar.
 
+### Reduzir os canais: `/servidor enxugar`
+
+Olha cada canal, compara com a versão light do seu estilo e sugere o que tirar. **Nada muda antes de Aplicar.**
+
+- **Em cada canal, você vê:** para que serve, a última vez que uma pessoa escreveu (ou entrou na call), o que para no bot se ele sair e a sugestão.
+- **Você escolhe:** **Manter**, **Guardar no arquivo** ou **Apagar**. **Anterior** volta uma pergunta. **Sugestões no resto** responde o que falta.
+- **As funções não quebram:** boas-vindas, parabéns e níveis passam para o canal geral, e os registros separados passam para o registro geral. O que precisa de canal próprio, como sugestões, destaques e ranking automático, é desligado, e a tela avisa antes.
+- **A sugestão é manter** o que foi usado nos últimos 14 dias, o que outro bot usa, contadores e o que o bot não consegue ler.
+- **Voltar:** o que foi para o arquivo volta com `/servidor voltar`, já religado. Apagar pede confirmação escrita e não tem volta.
+
 ### Limpar: `/servidor limpar`
 
 Tira um modelo montado antes, ou os canais de um servidor já feito.
@@ -959,6 +969,7 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 | `/canal arquivados` | Lista os canais arquivados | — | administradores |
 | `/servidor analisar` | Acha permissões erradas, corrige e pergunta o que tiver dúvida | — | administradores |
 | `/servidor voltar` | Desfaz uma correção, mudança de acesso ou limpeza. Você escolhe qual | — | administradores |
+| `/servidor enxugar` | Mostra o que dá para tirar e pergunta canal por canal, sem quebrar o bot | — | administradores |
 | `/servidor limpar` | Tira um modelo montado antes, ou os canais de um servidor já feito | — | administradores |
 | `/servidor manutencao` | Esconde os canais e mostra só um aviso | `mensagem` (opcional), `conversa` (opcional), `duracao` (opcional) | administradores |
 | `/servidor arquivar` | Encerra o servidor: esconde tudo e deixa um aviso | `mensagem` (opcional), `conversa` (opcional) | administradores |

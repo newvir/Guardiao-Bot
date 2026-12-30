@@ -294,13 +294,14 @@ CREATE TABLE IF NOT EXISTS servidor_copias (id INTEGER PRIMARY KEY, guild TEXT, 
     } },
     { dados: new SlashCommandBuilder().setName('servidor').setDescription('Analisa e corrige permissões, limpa, fecha para manutenção e reabre')
       .addSubcommand((s) => s.setName('analisar').setDescription('Acha permissões erradas, corrige e pergunta o que tiver dúvida')).addSubcommand((s) => s.setName('voltar').setDescription('Desfaz uma correção, mudança de acesso ou limpeza. Você escolhe qual'))
+      .addSubcommand((s) => s.setName('enxugar').setDescription('Mostra o que dá para tirar e pergunta canal por canal, sem quebrar o bot'))
       .addSubcommand((s) => s.setName('limpar').setDescription('Tira um modelo montado antes, ou os canais de um servidor já feito'))
       .addSubcommand((s) => s.setName('manutencao').setDescription('Esconde os canais e mostra só um aviso').addStringOption((o) => o.setName('mensagem').setDescription('Texto do aviso').setMaxLength(1500)).addBooleanOption((o) => o.setName('conversa').setDescription('Deixar as pessoas conversarem no canal do aviso')).addStringOption((o) => o.setName('duracao').setDescription('Reabre sozinho depois: 30m, 2h, 1d')))
       .addSubcommand((s) => s.setName('arquivar').setDescription('Encerra o servidor: esconde tudo e deixa um aviso').addStringOption((o) => o.setName('mensagem').setDescription('Texto do aviso').setMaxLength(1500)).addBooleanOption((o) => o.setName('conversa').setDescription('Deixar as pessoas conversarem no canal do aviso')))
       .addSubcommand((s) => s.setName('reabrir').setDescription('Devolve os canais como estavam'))
       .addSubcommand((s) => s.setName('status').setDescription('Mostra se o servidor está fechado')), permissao: 'admin',
     async executar(i, ctx) {
-      const sub = i.options.getSubcommand(); if (['analisar', 'voltar', 'limpar'].includes(sub)) return ctx.arrumar[sub](i); const l = fechado(ctx, i.guildId);
+      const sub = i.options.getSubcommand(); if (['analisar', 'voltar', 'limpar', 'enxugar'].includes(sub)) return ctx.arrumar[sub](i); const l = fechado(ctx, i.guildId);
       if (sub === 'status') return i.editReply(l ? { embeds: [ctx.embed(TIPOS_FECHAR[l.tipo].titulo, `**Desde:** ${quando(l.criado_em)}\n**Por:** <@${l.autor}>\n**Aviso:** <#${l.canal}>\n**Canais escondidos:** ${ctx.db.get("SELECT COUNT(*) AS n FROM servidor_ocultos WHERE guild = ? AND que = 'fechado'", i.guildId).n}${l.ate ? `\n**Reabre:** ${quando(l.ate, 'R')}` : ''}`, 'aviso')] } : 'O servidor está aberto.');
       const dizer = (x) => i.editReply(x).catch(() => {});
       if (sub === 'reabrir') {
