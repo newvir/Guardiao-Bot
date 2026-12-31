@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Painel do bot</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><link rel="stylesheet" href="/estilo.css"></head>
+<body>
+<main id="porta" hidden><form id="entrar"><h1>Painel do bot</h1><label for="senha">Senha</label><input id="senha" type="password" autocomplete="current-password" required><button>Entrar</button><p id="erro-entrar" role="alert"></p></form></main>
+<div id="app" hidden>
+<header><div class="topo"><img id="foto" alt="" width="40" height="40"><div><h1 id="nome">Bot</h1><p id="situacao"></p></div><button id="sair" class="leve">Sair</button></div>
+<nav id="abas" aria-label="Partes do painel"></nav></header>
+<main id="tela"></main></div>
+<dialog id="caixa"><form method="dialog" id="caixa-form"></form></dialog><p id="recado" role="status"></p>
+<noscript>Este painel precisa de JavaScript.</noscript><script src="/app.js"></script></body></html>

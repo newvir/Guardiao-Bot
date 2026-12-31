@@ -102,6 +102,7 @@ function lerTexto(campo, txt) {
 const barrado = (i, ctx) => (ctx.cfg(i.guildId, 'geral').soDono && i.user.id !== i.guild.ownerId ? '🔒 O dono do servidor deixou as configurações só para ele. Peça a ele para mudar.' : null);
 
 module.exports = {
+  NECESSARIAS,
   nome: 'geral', titulo: 'Geral', prefixo: 'cfg',
   descricao: 'Canais e cargos usados por todas as partes do bot.',
   padrao: { canalLogs: null, canalAlertas: null, cargoAlerta: null, cargosStaff: [], cargoQuarentena: null, canalQuarentena: null, categoriaStaff: null, soDono: false, imagens: true, escondidas: [] },

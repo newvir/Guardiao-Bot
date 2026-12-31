@@ -1,6 +1,6 @@
 // Verificação +18 pelo canal de voz (v1) e painel simples de cargos.
 const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, PermissionFlagsBits: P } = require('discord.js');
-const L = require('../nucleo/verificacao-regras');
+const L = require('../nucleo/verificacao-regras'); const O = require('../nucleo/bots');
 const { MIN } = require('../nucleo/util');
 
 const pendentes = new Map();
@@ -42,6 +42,7 @@ const PARTES = {
     const motivo = i.options.getString('motivo').trim(); await m.roles.add(e.verificadoId, `Aprovado à mão por ${i.user.tag}`); if (e.limitadoId && m.roles.cache.has(e.limitadoId)) await m.roles.remove(e.limitadoId); ctx.db.run('INSERT INTO verificacao_manuais VALUES (?, ?, ?, ?, ?)', i.guildId, m.id, i.user.id, motivo, ctx.agora());
     await ctx.log(i.guild, 'Verificação aprovada à mão', `**Pessoa:** <@${m.id}> (\`${m.id}\`)\n**Por:** <@${i.user.id}>\n**Motivo:** ${motivo}`, 'aviso'); return i.editReply({ content: `✅ ${m} foi aprovado. Ficou registrado que foi você.`, allowedMentions: { parse: [] } });
   }],
+  bots: ['Administradores: confere e libera os outros bots, como os de música', (s) => s, async (i, ctx) => i.editReply(await telaBots(ctx, i.guild))],
   reverificar: ['Tira a verificação de alguém, que terá de refazê-la', (s) => s.addUserOption((o) => o.setName('membro').setDescription('Membro').setRequired(true)), async (i, ctx) => {
     const e = exigir(i, ctx); const m = i.options.getMember('membro');
     if (!m) return i.editReply('Essa pessoa não está no servidor.'); if (i.user.id !== i.guild.ownerId && m.id !== i.user.id && (m.id === i.guild.ownerId || m.roles.highest.comparePositionTo(i.member.roles.highest) >= 0)) throw new Error('O cargo dessa pessoa é igual ou maior que o seu.'); if (!m.roles.cache.has(e.verificadoId)) return i.editReply({ content: `${m} ainda não está verificado.`, allowedMentions: { parse: [] } });
@@ -63,7 +64,8 @@ const PARTES = {
     return i.editReply({ content: `Vou apagar os dois canais de verificação e restaurar as permissões. **Os canais voltam a abrir para quem não se verificou.** Cargos: ${manter ? 'mantidos' : 'apagados'}.`, components: [confirmar({ tipo: 'remover', manter, autor: i.user.id, guild: i.guildId }, 'Remover')] });
   }],
 };
-const SO_ADM = new Set(['configurar', 'aprovar', 'canal-livre', 'remover']);
+const telaBots = async (ctx, guild, aviso) => { if (!carregados.has(guild.id)) await carregar(guild); const d = O.diagnostico(ctx, guild); const n = ctx.verif(guild.id)?.ativo ? O.consertaveis(d).length : 0; return { content: '', embeds: [ctx.embed('Os outros bots', [aviso, O.texto(d)].filter(Boolean).join('\n\n'), n ? 'aviso' : 'ok')], components: n ? [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('vf:bots').setLabel(`Liberar ${n} ${n === 1 ? 'bot' : 'bots'}`).setStyle(ButtonStyle.Success))] : [], allowedMentions: { parse: [] } }; };
+const SO_ADM = new Set(['bots', 'configurar', 'aprovar', 'canal-livre', 'remover']);
 const raiz = cmd('verificacao', 'Verificação +18: prepara, mostra a situação e cuida de quem entra'); for (const [nome, [desc, opcoes]] of Object.entries(PARTES)) raiz.addSubcommand((s) => { opcoes(s.setName(nome).setDescription(desc)); return s; });
 const comandos = [
   { dados: raiz, permissao: 'staff', executar(i, ctx) { const sub = i.options.getSubcommand(); if (SO_ADM.has(sub) && !i.memberPermissions.has(P.Administrator)) throw new Error('Só administradores podem usar isso.'); return PARTES[sub][2](i, ctx); } },
@@ -111,6 +113,10 @@ module.exports = {
         return i.editReply(erros.length ? `Não terminei: ${erros.join('; ')}. O backup foi mantido, tente de novo.`.slice(0, 1900) : 'Verificação removida e permissões restauradas.');
       });
     }
+    if (tipo === 'bots') {
+      if (!i.memberPermissions.has(P.Administrator)) return i.reply({ content: 'Só administradores podem usar isso.', flags: 64 }); aberto(i, ctx); await i.update({ content: 'Liberando…', embeds: [], components: [] });
+      return ctx.comTrava(i.guildId, 'liberar bots', async () => { const r = await O.liberar(ctx, i.guild, `Bots liberados por ${i.user.tag}`); const t = [`✅ Dei o cargo **${O.NOME}** a ${r.bots} ${r.bots === 1 ? 'bot' : 'bots'}${r.canais ? ` e abri ${r.canais} ${r.canais === 1 ? 'canal' : 'canais'} para ele` : ''}.`, ...r.erros.slice(0, 5).map((x) => `⚠️ ${x}`)].join('\n'); await ctx.log(i.guild, 'Bots liberados', `${t}\n**Por:** <@${i.user.id}>`); await new Promise((ok) => { setTimeout(ok, 800); }); return i.editReply(await telaBots(ctx, i.guild, t)); });
+    }
     await i.deferReply({ flags: 64 });
     if (ctx.emQuarentena(i.guildId, i.user.id)) return i.editReply('Você está em quarentena. Aguarde a equipe.');
     if (tipo === 'limitado') {
@@ -136,10 +142,12 @@ module.exports = {
       if (!e) continue;
       await carregar(guild).catch(console.error);
       if (e.ativo) await L.reforcar(guild, e).catch((x) => console.error('Não consegui bloquear threads:', x.message));
+      if (e.ativo && !e.avisouBots) { const l = O.consertaveis(O.diagnostico(ctx, guild)); if (l.length) { e.avisouBots = true; ctx.salvarVerif(guild.id, e); await ctx.alertar(guild, 'Há bots sem acesso aos canais', `${l.slice(0, 10).map((x) => `<@${x.m.id}>`).join(' ')}\n\nA verificação +18 esconde os canais também dos bots. Use \`/verificacao bots\` para ver e liberar.`); } }
       for (const m of guild.channels.cache.get(e.vozId)?.members.values() ?? []) await m.voice.disconnect().catch(() => {});
     }
   },
   eventos: {
+    async guildMemberAdd(ctx, m) { const e = m.user.bot && ctx.verif(m.guild.id); if (!e?.ativo || ctx.fechado?.(m.guild.id) || ctx.emQuarentena(m.guild.id, m.id) || m.permissions.has(P.ViewChannel)) return; await m.roles.add(await O.garantirCargo(ctx, m.guild, e), 'Verificação +18: acesso dos outros bots'); },
     async voiceStateUpdate(ctx, antes, depois) {
       if (depois.channelId && ctx.emQuarentena(depois.guild.id, depois.id)) return depois.channelId !== antes.channelId ? depois.disconnect('Em quarentena') : null;
       let r; const e0 = ctx.verif(depois.guild.id);

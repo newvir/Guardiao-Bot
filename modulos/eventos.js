@@ -28,6 +28,8 @@ async function andar(ctx) {
   const t = ctx.agora();
   for (const { id, guild: g } of ctx.db.all(`SELECT id, guild FROM eventos WHERE estado IN ${VIVOS} AND em <= ?`, t + ANTES)) {
     const guild = ctx.client.guilds.cache.get(g); if (!guild?.available || ctx.fechado?.(g)) continue; const e = ler(ctx, id, g); const para = t >= e.fim ? 'fim' : t >= e.em ? 'rolando' : 'lembrado'; if (e.estado === para) continue;
+    // Só confere na hora: apagado por engano, o canal pode voltar pelo backup antes disso.
+    if (para !== 'fim' && !guild.channels.cache.has(e.canal)) { ctx.db.run("UPDATE eventos SET estado = 'cancelado' WHERE id = ?", id); await ctx.alertar(guild, 'Evento cancelado', `O canal de **${escapeMarkdown(e.titulo)}** (nº ${id}) não existe mais. Quem ia não foi avisado: ${e.vao.slice(0, 20).map((u) => `<@${u}>`).join(' ') || 'ninguém tinha confirmado'}.`); continue; }
     const antes = e.estado; ctx.db.run('UPDATE eventos SET estado = ? WHERE id = ?', para, id); e.estado = para; const voz = guild.channels.cache.get(e.local); const entrar = voz ? [linha(new ButtonBuilder().setStyle(B.Link).setLabel('Entrar na call').setURL(`https://discord.com/channels/${g}/${voz.id}`))] : [];
     // Marca antes de avisar: cair no meio pode perder um aviso, mas nunca marca todo mundo duas vezes.
     try { if (para === 'lembrado') await chamar(ctx, guild, e, `⏰ **${escapeMarkdown(e.titulo)}** começa ${quando(e.em, 'R')}.`, entrar); else if (para === 'rolando' && t - e.em < 30 * MIN) await chamar(ctx, guild, e, `🎉 **${escapeMarkdown(e.titulo)}** está começando!`, entrar); else if (para === 'fim' && antes) await redesenhar(ctx, guild, e); } catch (x) { console.error(`[${guild.name}] evento: ${x.message}`); }

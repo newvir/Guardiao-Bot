@@ -123,13 +123,19 @@ function planoEsconder(ctx, canal, veem, soQuemJaVe) {
   return alvos;
 }
 async function esconder(ctx, canal, que, veem, soQuemJaVe, autor, extra = {}) {
+  if (ficha(ctx, canal.guild.id, canal.id)?.que === 'desfazer') await mostrar(ctx, canal);
   const alvos = planoEsconder(ctx, canal, veem, soQuemJaVe);
   if (!alvos.length && que === 'fechado') return false;
   // Grava antes: se o bot cair no meio, ainda dá para voltar.
   if (!ctx.db.run('INSERT INTO servidor_ocultos VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING', canal.guild.id, canal.id, que, JSON.stringify(alvos), extra.pai ?? null, extra.paiNome ?? null, extra.posicao ?? null, autor, ctx.agora()).changes) return false;
-  try { for (const a of alvos) await canal.permissionOverwrites.edit(a.id, { ViewChannel: a.valor }, { type: a.type, reason: que === 'arquivo' ? 'Canal arquivado' : 'Servidor fechado' }); } catch (e) { await mostrar(ctx, canal).catch(() => {}); throw e; }
+  let n = 0; try { for (const a of alvos) { await canal.permissionOverwrites.edit(a.id, { ViewChannel: a.valor }, { type: a.type, reason: que === 'arquivo' ? 'Canal arquivado' : 'Servidor fechado' }); n++; } } catch (e) {
+    // Só o que mudou precisa voltar. Sem nada mudado, a ficha sai: senão o canal contaria como guardado sem estar.
+    ctx.db.run('UPDATE servidor_ocultos SET estado = ? WHERE guild = ? AND canal = ?', JSON.stringify(alvos.slice(0, n)), canal.guild.id, canal.id); await recuar(ctx, canal, que); throw e;
+  }
   return true;
 }
+// Volta atrás. Se nem isso der, fica anotado e a tarefa tenta de novo.
+const recuar = (ctx, canal, que) => mostrar(ctx, canal).catch(() => { if (que === 'arquivo') ctx.db.run("UPDATE servidor_ocultos SET que = 'desfazer' WHERE guild = ? AND canal = ?", canal.guild.id, canal.id); });
 async function mostrar(ctx, canal) {
   const l = ficha(ctx, canal.guild.id, canal.id); if (!l) return false; const razao = l.que === 'arquivo' ? 'Canal desarquivado' : 'Servidor reaberto';
   for (const a of JSON.parse(l.estado).reverse()) {
@@ -157,10 +163,10 @@ async function categoriaArquivo(ctx, guild) {
 }
 async function arquivar(ctx, canal, autor, motivo) {
   const { guild } = canal;
-  if (ficha(ctx, guild.id, canal.id)) throw new Error('já está arquivado');
+  if (ficha(ctx, guild.id, canal.id)?.que === 'desfazer') await mostrar(ctx, canal); if (ficha(ctx, guild.id, canal.id)) throw new Error('já está arquivado');
   const cat = await categoriaArquivo(ctx, guild); const pai = canal.parent;
   await esconder(ctx, canal, 'arquivo', quemVeArquivo(ctx, guild), false, autor, { pai: pai?.id, paiNome: pai?.name, posicao: canal.rawPosition });
-  try { await canal.setParent(cat.id, { lockPermissions: false, reason: cortar(motivo || 'Canal arquivado', 400) }); } catch (e) { await mostrar(ctx, canal).catch(() => {}); throw e; }
+  try { await canal.setParent(cat.id, { lockPermissions: false, reason: cortar(motivo || 'Canal arquivado', 400) }); } catch (e) { await recuar(ctx, canal, 'arquivo'); throw e; }
 }
 async function desarquivar(ctx, canal) {
   const { guild } = canal; const l = ficha(ctx, guild.id, canal.id); if (l?.que !== 'arquivo') throw new Error('não está arquivado por mim');
@@ -236,7 +242,7 @@ async function planoPessoa(ctx, guild, autor, de, para, igual, excecoes) {
   if (ctx.emQuarentena(guild.id, para.id)) throw new Error('Essa pessoa está em quarentena. Retire com /perdoar quarentena antes.');
   const dono = autor.id === guild.ownerId; const avisos = new Set(); const v = ctx.verif(guild.id); const q = ctx.cfg(guild.id, 'geral').cargoQuarentena;
   if (!dono && para.id !== autor.id && (para.id === guild.ownerId || para.roles.highest.comparePositionTo(autor.roles.highest) >= 0)) throw new Error('O cargo dessa pessoa é igual ou maior que o seu.');
-  const barra = (r) => (r.id === q ? 'é o cargo da quarentena' : [v?.verificadoId, v?.limitadoId].includes(r.id) ? 'é da verificação, e cada um precisa fazer a sua' : r.managed ? 'pertence a um bot ou integração' : !r.editable ? 'está acima do meu cargo' : !dono && r.comparePositionTo(autor.roles.highest) >= 0 ? 'é igual ou maior que o seu cargo' : null);
+  const barra = (r) => (r.id === q ? 'é o cargo da quarentena' : [v?.verificadoId, v?.limitadoId, v?.botsId].includes(r.id) ? 'é da verificação, e cada um precisa fazer a sua' : r.managed ? 'pertence a um bot ou integração' : !r.editable ? 'está acima do meu cargo' : !dono && r.comparePositionTo(autor.roles.highest) >= 0 ? 'é igual ou maior que o seu cargo' : null);
   const filtrar = (l, verbo) => l.filter((r) => { const b = barra(r); if (b) avisos.add(`Não ${verbo} <@&${r.id}>: ${b}.`); return !b; });
   const dar = filtrar([...de.roles.cache.values()].filter((r) => r.id !== guild.id && !para.roles.cache.has(r.id)), 'dou'); const tirar = igual ? filtrar([...para.roles.cache.values()].filter((r) => r.id !== guild.id && !de.roles.cache.has(r.id)), 'tiro') : [];
   const perigo = ctx.excecoes.nomesPerigo(dar.reduce((n, r) => n | r.permissions.bitfield, 0n) & ~para.permissions.bitfield);
@@ -388,6 +394,7 @@ CREATE TABLE IF NOT EXISTS servidor_copias (id INTEGER PRIMARY KEY, guild TEXT, 
     async channelDelete(ctx, canal) { if (canal.guild) ctx.db.run('DELETE FROM servidor_ocultos WHERE guild = ? AND canal = ? AND que = ?', canal.guild.id, canal.id, 'fechado'); },
   },
   tarefas: [{ cada: MIN, async fn(ctx) {
+    for (const l of ctx.db.all("SELECT guild, canal FROM servidor_ocultos WHERE que = 'desfazer'")) { const guild = ctx.client.guilds.cache.get(l.guild); if (!guild?.available || ctx.ocupado(l.guild)) continue; const c = guild.channels.cache.get(l.canal); if (c) await mostrar(ctx, c).catch(() => {}); else ctx.db.run('DELETE FROM servidor_ocultos WHERE guild = ? AND canal = ?', l.guild, l.canal); }
     for (const l of ctx.db.all('SELECT * FROM servidor_fechado WHERE ate IS NOT NULL AND ate <= ?', ctx.agora())) {
       const guild = ctx.client.guilds.cache.get(l.guild); if (!guild?.available || ctx.ocupado(l.guild)) continue;
       const r = await ctx.comTrava(l.guild, 'reabrir o servidor', () => reabrir(ctx, guild, null)).catch((e) => ({ erros: [e.message] }));

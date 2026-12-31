@@ -16,7 +16,7 @@ function problemaEquipe(ctx, guild, r, autor, dar) {
   const v = ctx.verif(guild.id);
   if (r.id === guild.id || r.managed) return 'o Discord não deixa dar nem tirar esse cargo';
   if (r.id === ctx.cfg(guild.id, 'geral').cargoQuarentena) return 'use `/punir quarentena` ou `/perdoar quarentena`';
-  if (v && [v.verificadoId, v.limitadoId].includes(r.id)) return 'esse cargo pertence à verificação +18';
+  if (v && [v.verificadoId, v.limitadoId, v.botsId].includes(r.id)) return 'esse cargo pertence à verificação +18';
   if (!r.editable) return 'esse cargo está acima do meu';
   if (autor.id !== guild.ownerId && r.comparePositionTo(autor.roles.highest) >= 0) return 'esse cargo é igual ou maior que o seu';
   if (!dar) return null;

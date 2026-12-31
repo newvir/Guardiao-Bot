@@ -70,6 +70,7 @@ async function reagir(ctx, guild, id, { novo, agir }) {
   const voltou = s.contido === 1 && guild.members.cache.get(s.executor)?.roles.cache.some((r) => r.id !== guild.id && !r.managed && (r.permissions.bitfield & PERIGO) && alcanco(guild, r));
   if (agir && (!s.contido || voltou)) { await conter(ctx, guild, s); s = obter(ctx, guild.id, id); }
   if (s.contido) await limparSurto(ctx, guild, s);
+  if (novo) ctx.bus.emit('ataque', { guild, ataque: 'nuke', quem: s.executor, sinais: [`Surto #${id}`] });
   if (novo || (agir && !s.avisado)) { ctx.db.run('UPDATE antinuke_surtos SET avisado = ? WHERE id = ?', agir ? 1 : 0, id); await avisar(ctx, guild, obter(ctx, guild.id, id)); }
   else atualizar(ctx, guild, id);
 }
@@ -344,7 +345,9 @@ module.exports = {
     return `Anti-nuke ligado.${falta.length ? ` ⚠️ Só funciona se eu tiver: ${falta.join(', ')}.` : ''} O dono ajusta em /antinuke. Deixe o meu cargo acima dos da staff.`;
   },
   preparar(ctx) {
-    ctx.antinuke = { emSurto: (gid) => {
+    // Pedido do radar: mesma contenção e mesmo botão de devolver, sem precisar passar dos limites daqui.
+    ctx.antinuke = { async conterPessoa(guild, uid, sinais) { const t = ctx.agora(); const n = ctx.db.run("INSERT INTO antinuke_surtos (guild, executor, inicio, ultimo, acoes, retirado, contido, encerrado, avisado) VALUES (?, ?, ?, ?, ?, '{}', 0, 0, 1)", guild.id, uid, t, t, JSON.stringify(sinais.map((x) => ({ tipo: 'radar', nome: x, t })))); const s = obter(ctx, guild.id, Number(n.lastInsertRowid)); await conter(ctx, guild, s); return obter(ctx, guild.id, s.id); },
+      emSurto: (gid) => {
       const t = ctx.agora();
       if (ctx.db.get('SELECT 1 AS x FROM antinuke_surtos WHERE guild = ? AND ultimo > ? AND encerrado = 0', gid, t - HORA)) return true;
       // Exclusões recentes abaixo do limite: espera a janela passar antes de deixar o backup salvar.

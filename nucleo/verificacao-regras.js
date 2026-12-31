@@ -4,6 +4,7 @@ const {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder,
 } = require('discord.js');
 
+const { NOME: NOME_BOTS } = require('./bots');
 const HORA = 3600_000;
 const NECESSARIAS = {
   ViewChannel: 'Ver canais', SendMessages: 'Enviar mensagens', EmbedLinks: 'Inserir links',
@@ -71,6 +72,7 @@ function textoAnalise(a, op) {
   if (a.cargos.size) l.push(`• Perdem "Ver canais" (com backup): ${lista(a.cargos, (r) => `<@&${r.id}>`)}`);
   if (a.canais.size) l.push(`• Deixam de ser abertos a todos (com backup): ${lista(a.canais, (c) => `<#${c.id}>`)}`);
   if (op.limitado) l.push('• Quem não quiser se verificar poderá pegar o cargo **Acesso limitado**.');
+  if (a.botsCegos.size) l.push(`• Estes bots recebem o cargo **${NOME_BOTS}**, para continuarem vendo os canais: ${lista(a.botsCegos, (m) => `<@${m.id}>`)}`);
   l.push(`• Após ${op.prazo}h sem verificar: **${acoes[op.acao]}**${op.acao === 'nada' ? '' : ' (só para quem entrar a partir de agora)'}.`);
 
   const avisos = [];
@@ -78,7 +80,6 @@ function textoAnalise(a, op) {
   if (a.cargosForaDeAlcance.size) avisos.push(`Estes cargos furam o bloqueio e estão acima do meu: ${lista(a.cargosForaDeAlcance, (r) => `<@&${r.id}>`)}. Suba meu cargo.`);
   if (a.admins.size) avisos.push(`Administradores sempre veem tudo: ${lista(a.admins, (r) => `<@&${r.id}>`)}`);
   if (a.canaisComExcecao.size) avisos.push(`Estes canais liberam cargos ou pessoas específicas, mesmo sem verificação: ${lista(a.canaisComExcecao, (c) => `<#${c.id}>`)}`);
-  if (a.botsCegos.size) avisos.push(`Estes bots podem perder acesso aos canais: ${lista(a.botsCegos, (m) => `<@${m.id}>`)}`);
   if (a.comunidade) avisos.push('Servidor de Comunidade: se a Integração exigir canais abertos, o Discord pode recusar. Nesse caso eu desfaço tudo.');
   if (avisos.length) l.push('', '**Atenção**', ...avisos.map((x) => `⚠️ ${x}`));
   return l.join('\n').slice(0, 4000);
@@ -114,6 +115,10 @@ async function configurar(guild, op, salvar) {
     if (op.limitado) {
       estado.limitadoId = (await guild.roles.create({ name: 'Acesso limitado', permissions: [], reason: motivo })).id;
       salvar(estado);
+    }
+    if (a.botsCegos.size) {
+      const r = await guild.roles.create({ name: NOME_BOTS, permissions: [P.ViewChannel], reason: motivo }); estado.botsId = r.id; salvar(estado);
+      for (const m of a.botsCegos.values()) await m.roles.add(r, motivo).catch((e) => console.error(`[${guild.name}] cargo do bot ${m.id}: ${e.message}`)); // um bot não pode impedir a verificação
     }
     const calar = calaveis(guild).map((p) => P[p]);
     const eu = { id: guild.members.me.id, allow: [P.ViewChannel, P.SendMessages, P.EmbedLinks, P.Connect] };
@@ -167,7 +172,7 @@ async function remover(guild, estado, manterCargos, salvar) {
     const c = guild.channels.cache.get(id);
     if (c) await tentar(c.name, () => c.delete(motivo));
   }
-  if (!manterCargos) for (const id of [estado.verificadoId, estado.limitadoId]) {
+  for (const id of [estado.botsId, ...(manterCargos ? [] : [estado.verificadoId, estado.limitadoId])]) {
     const r = guild.roles.cache.get(id);
     if (r) await tentar(r.name, () => r.delete(motivo));
   }
@@ -215,7 +220,7 @@ function problemaCargoSimples(role, guild, estado, autor) {
   if (autor.id !== guild.ownerId && role.comparePositionTo(autor.roles.highest) >= 0) return 'esse cargo está acima do seu';
   if (role.permissions.any(PERIGOSAS)) return 'esse cargo tem permissões de moderação';
   const daEquipe = guild.client?.cargoDaEquipe?.(role); if (daEquipe) return daEquipe;
-  if (estado && [estado.verificadoId, estado.limitadoId].includes(role.id)) return 'esse cargo pertence à verificação';
+  if (estado && [estado.verificadoId, estado.limitadoId, estado.botsId].includes(role.id)) return 'esse cargo pertence à verificação';
   if (estado && role.permissions.has(P.ViewChannel)) return 'esse cargo tem "Ver canais" e furaria a verificação';
   return null;
 }

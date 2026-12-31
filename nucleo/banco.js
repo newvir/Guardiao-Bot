@@ -19,12 +19,13 @@ function abrirBanco(arquivo) {
   sql.exec(ESQUEMA);
   const cache = new Map();
   const prep = (q) => { if (!cache.has(q)) cache.set(q, sql.prepare(q)); return cache.get(q); };
+  let medida = null; const cron = (q, fn) => { if (!medida) return fn(); const t = performance.now(); try { return fn(); } finally { medida(q, performance.now() - t); } };
   return {
-    sql,
+    sql, aoMedir: (fn) => { medida = fn; },
     exec: (q) => sql.exec(q),
-    run: (q, ...p) => prep(q).run(...p),
-    get: (q, ...p) => prep(q).get(...p),
-    all: (q, ...p) => prep(q).all(...p),
+    run: (q, ...p) => cron(q, () => prep(q).run(...p)),
+    get: (q, ...p) => cron(q, () => prep(q).get(...p)),
+    all: (q, ...p) => cron(q, () => prep(q).all(...p)),
     iterar: (q, ...p) => sql.prepare(q).iterate(...p), // para tabelas grandes, sem carregar tudo
     transacao(fn) { sql.exec('BEGIN'); try { const r = fn(); sql.exec('COMMIT'); return r; } catch (e) { sql.exec('ROLLBACK'); throw e; } },
     fechar: () => { cache.clear(); sql.close(); },

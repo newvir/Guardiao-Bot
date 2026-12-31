@@ -89,7 +89,7 @@ function planoCargo(ctx, guild, autor, origemId, destinosIds, comExcecoes) {
   const destinos = destinosIds.filter((id) => id !== origemId).map((id) => guild.roles.cache.get(id)).filter(Boolean);
   if (!destinos.length) throw new Error('Escolha pelo menos um cargo de destino diferente da origem.');
   const validos = destinos.filter((r) => {
-    const motivo = r.id === guild.id ? 'é o @everyone' : r.id === q ? 'é o cargo da quarentena' : [v?.verificadoId, v?.limitadoId].includes(r.id) ? 'é da verificação' : r.managed ? 'pertence a um bot ou integração' : meus.has(r.id) ? 'é meu' : !r.editable ? 'está acima do meu cargo'
+    const motivo = r.id === guild.id ? 'é o @everyone' : r.id === q ? 'é o cargo da quarentena' : [v?.verificadoId, v?.limitadoId, v?.botsId].includes(r.id) ? 'é da verificação' : r.managed ? 'pertence a um bot ou integração' : meus.has(r.id) ? 'é meu' : !r.editable ? 'está acima do meu cargo'
       : autor.id !== guild.ownerId && r.comparePositionTo(autor.roles.highest) >= 0 ? 'está acima do seu cargo' : null;
     if (motivo) avisos.add(`Pulei <@&${r.id}>: ${motivo}.`);
     return !motivo;
@@ -311,7 +311,7 @@ async function auditar(ctx, guild) {
   const semMarca = canais.filter((c) => c.type !== C.GuildCategory && !c.nsfw && ![v?.vozId, v?.textoId].includes(c.id) && tem(c.name, g.palavras18));
   add('🔴', 'Canais que parecem +18 sem a marca', semMarca.map((c) => `<#${c.id}>`), 'O Discord exige a marca de restrição de idade em conteúdo adulto.');
   if (semMarca.length && guild.members.me.permissions.has(P.ManageChannels)) correcoes.push({ id: '18', rotulo: 'Marcar como +18', dica: cortar(semMarca.map((c) => c.name).join(', '), 100), ops: semMarca.map((c) => ({ t: 'nsfw', canal: c.id, valor: true })) });
-  if (completo) add('⚪', 'Cargos sem ninguém', cargos.filter((r) => r.id !== guild.id && !r.managed && !r.members.size && ![v?.verificadoId, v?.limitadoId, ctx.cfg(guild.id, 'geral').cargoQuarentena].includes(r.id)).map((r) => `<@&${r.id}>`), 'Podem ser antigos. Apague à mão se não usar mais.');
+  if (completo) add('⚪', 'Cargos sem ninguém', cargos.filter((r) => r.id !== guild.id && !r.managed && !r.members.size && ![v?.verificadoId, v?.limitadoId, v?.botsId, ctx.cfg(guild.id, 'geral').cargoQuarentena].includes(r.id)).map((r) => `<@&${r.id}>`), 'Podem ser antigos. Apague à mão se não usar mais.');
   add('⚪', 'Cargos com nome repetido', [...Map.groupBy(cargos.filter((r) => !r.managed), (r) => chaveNome(r.name)).values()].filter((l) => l.length > 1).map((l) => `${l[0].name} ×${l.length}`), 'Confunde na hora de dar permissão.');
   if (guild.members.me.permissions.has(P.ManageWebhooks)) {
     const w = await guild.fetchWebhooks().catch(() => null);

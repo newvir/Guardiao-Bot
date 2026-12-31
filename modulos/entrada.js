@@ -204,6 +204,7 @@ function avaliarRaid(ctx, guildId, cfg) {
   return { ativa: true, nova: !ativa, n, desde };
 }
 async function iniciarRaid(ctx, guild, cfg, { n, desde }) {
+  ctx.bus.emit('ataque', { guild, ataque: 'raid', sinais: [`${n} contas em ${cfg.raidSegundos} s`] });
   const feito = { avisar: 'Nada foi alterado.', quarentena: 'Quem entrou agora e quem entrar nos próximos minutos vai para a quarentena.', panico: 'Estou ligando o modo pânico.' }[cfg.raidAcao];
   await ctx.alertar(guild, '🚨 Possível raid', `**${n} contas** entraram em ${cfg.raidSegundos} s.\n${feito}\n\nPara tratar todos de uma vez: \`/limpar-raid\`.`, 'grave', { components: [linha(
     ...(cfg.raidAcao === 'panico' ? [] : [botao('en:pan:on', 'Ligar modo pânico', ButtonStyle.Danger)]), botao('en:raid:ok', 'É legítimo (ignorar por 1 h)'))] });
@@ -228,6 +229,7 @@ async function avaliarQuieta(ctx, guild, cfg) {
   const serie = s && s.n >= Math.max(4, Math.ceil(cfg.quietaQtd / 3));
   if (n < cfg.quietaQtd && !serie) return;
   ctx.db.run('INSERT INTO entrada_raids (guild, quieta_em) VALUES (?, ?) ON CONFLICT DO UPDATE SET quieta_em = excluded.quieta_em', guild.id, agora);
+  ctx.bus.emit('ataque', { guild, ataque: 'lenta', sinais: [`${n} contas novas em ${cfg.quietaHoras} h`] });
   await ctx.alertar(guild, 'Entradas incomuns', [`Nas últimas ${cfg.quietaHoras} h:`, `• **${n}** contas novas entraram`, ...(serie ? [`• **${s.n}** têm nome parecido com "${limpo(s.raiz)}"`] : []), '', 'Pode ser uma raid lenta. Nada foi alterado.'].join('\n'), 'aviso', { components: [linha(botao('en:pan:on', 'Ligar modo pânico', ButtonStyle.Danger), botao('en:raid:ok', 'É legítimo (ignorar por 1 h)'))] });
 }
 

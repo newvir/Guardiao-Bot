@@ -22,6 +22,7 @@ Este guia explica como instalar, configurar e usar tudo. Há também dois vídeo
 16. [Problemas comuns](#16-problemas-comuns)
 17. [Todos os comandos](#17-todos-os-comandos)
 18. [Todas as opções do /config](#18-todas-as-opções-do-config)
+19. [Painel de controle](#19-painel-de-controle)
 
 ## 1. Instalar ou atualizar
 
@@ -100,6 +101,7 @@ Várias regras têm três modos: **Desligado**, **Só avisar a equipe** e **Agir
 - Dúvida sobre alguém? `/verificacao reverificar` tira o cargo, avisa a pessoa e recomeça o prazo. A equipe também pode usar.
 - **Alguém não consegue entrar na call?** `/verificacao aprovar` libera à mão. Só administradores, com motivo. Fica no registro e no `/verificacao status`. Quem disse ter menos de 18 na triagem ou está em quarentena é recusado.
 - `/verificacao canal-livre` escolhe o que vê quem optou pelo **Acesso limitado**. Canais +18 não podem ser liberados.
+- **Outros bots (música, enquetes):** bot não se verifica. Quem não vê os canais recebe o cargo **Bots (verificação)**, inclusive bot que entrar depois. `/verificacao bots` mostra o que cada um não consegue fazer, por quê, e tem o botão para liberar. Não mexe no que foi negado de propósito a um bot nem em canal trancado.
 - `/painel-simples` publica dois botões de cargo. É autodeclaração: não prova idade.
 - `/verificacao remover` desfaz tudo e restaura as permissões. Os canais voltam a abrir para todos.
 
@@ -548,7 +550,18 @@ Quem entra na call **➕ Criar sala** ganha uma sala própria, que some quando e
 - **Quem manda** muda nome e limite, tranca, libera e tira pessoas, pelos botões no chat da sala ou por `/sala ajustar`. A equipe também pode.
 - **Se quem manda sair,** a sala passa para outra pessoa da call.
 - **Acesso:** a sala copia as permissões da call que a criou. Quem não vê uma não vê a outra.
+- **Bot de música:** se a sala estiver trancada, libere o bot em **Liberar alguém**. Se ela lotar, o bot só entra se tiver **Mover membros**.
 - **Nome:** o Discord só deixa mudar 2 vezes a cada 10 minutos.
+
+### Lembrete e ranking de bump: `/bumps`
+
+Funciona com o `/bump` do DISBOARD, que precisa estar no servidor. O bot percebe o bump confirmado, conta para quem usou e avisa 2 horas depois. Ele não pode dar o bump sozinho: o Discord não deixa um bot usar o comando de outro.
+
+- **`/bumps configurar`:** canal, cargo, pessoas marcadas, horário de silêncio e o botão **Testar o aviso**. Sem canal escolhido, o aviso sai onde foi o último bump.
+- **`/bumps ranking`:** 7 dias, 30 dias ou desde o começo, em imagem ou texto.
+- **`/bumps avisar-me`:** cada um liga ou desliga o próprio aviso.
+- **`/bumps importar`:** soma os bumps antigos de um canal (até 5000 mensagens). Rodar de novo não conta em dobro.
+- **Acesso:** o DISBOARD e quem dá bump precisam ver o canal.
 
 ### Eventos: `/evento`
 
@@ -557,6 +570,18 @@ A equipe e os anfitriões marcam com `/evento criar`. Cada um toca em **Vou**, *
 ### Sorteios: `/sorteio`
 
 A equipe cria com `/sorteio criar`: prêmio, prazo, número de ganhadores e, se quiser, um cargo obrigatório. No fim, o bot confere se quem saiu ainda está no servidor e pode ganhar. `/sorteio refazer` tira outra pessoa, sem repetir.
+
+### Radar de ataques: `/ataques`
+
+Reconhece 25 ataques, diz com qual aquilo se parece e por quê. `/ataques ver` mostra a lista, com como cada um funciona, os sinais procurados e o que fazer.
+
+- **Soma sinais.** Um fraco sozinho não basta. Na suspeita, avisa. No provável, age, se a equipe deixou. Quem alerta os outros sobre um golpe não é punido pelo radar.
+- **Já começa agindo em:** falsa verificação (ClickFix), QR Code falso, falso Nitro, arquivo com vírus, token ou webhook publicado e webhook com golpe. O resto só avisa. Administradores mudam cada um em `/ataques ver`.
+- **Conta da equipe invadida:** junta o que a conta fez em 15 minutos (trouxe bot, criou webhook, baixou a segurança, postou golpe). Só o dono pode deixar o bot agir sozinho, e só ele devolve os cargos.
+- **Liga os pontos:** dois ataques diferentes juntos viram **Ataque coordenado**. Três contas com golpe em 1 hora viram **Onda de contas invadidas**.
+- **Aprende com a equipe:** **Falso alarme** desfaz a punição e ignora aquele texto. **Apagar e silenciar** ou **Banir** faz reconhecer o mesmo golpe em outra conta.
+- **Regras suas:** `/ataques regra-criar` define trechos e o que fazer: avisar, apagar, silenciar, quarentena, expulsar ou banir. A equipe não é afetada. Teste antes com `/ataques testar`.
+- **Limites:** são regras, não inteligência artificial. Não lê texto dentro de imagem, não abre arquivo e não vê mensagem privada entre membros. Os canais e cargos isentos do anti-spam também valem aqui, menos para token e webhook publicados.
 
 ### Comunidade
 
@@ -756,6 +781,7 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 | `/verificacao configurar` | Administradores: prepara a verificação +18 | `prazo` (opcional), `acao` (opcional), `acesso_limitado` (opcional) | administradores |
 | `/verificacao status` | Mostra a situação e quem foi aprovado à mão | — | staff |
 | `/verificacao aprovar` | Administradores: aprova alguém que não consegue entrar na call | `pessoa`, `motivo` | administradores |
+| `/verificacao bots` | Administradores: confere e libera os outros bots, como os de música | — | administradores |
 | `/verificacao reverificar` | Tira a verificação de alguém, que terá de refazê-la | `membro` | staff |
 | `/verificacao canal-livre` | Administradores: libera ou fecha um canal para quem tem Acesso limitado | `canal`, `liberar` | administradores |
 | `/verificacao remover` | Administradores: apaga a verificação e restaura as permissões | `manter_cargos` (opcional) | administradores |
@@ -899,6 +925,11 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 | `/sorteio sortear-ja` | Sorteia agora, sem esperar o prazo | `numero` | staff |
 | `/sorteio refazer` | Sorteia mais uma pessoa, ou troca quem não apareceu | `numero`, `no_lugar_de` (opcional) | staff |
 | `/sorteio cancelar` | Cancela um sorteio aberto | `numero` | staff |
+| `/bumps ranking` | Mostra quem mais deu bump | `periodo` (opcional) | todos |
+| `/bumps proximo` | Diz quando dá para dar bump de novo | — | todos |
+| `/bumps avisar-me` | Liga ou desliga o aviso para você na hora do bump | — | todos |
+| `/bumps configurar` | Administradores: canal, cargo e pessoas marcadas no lembrete | — | administradores |
+| `/bumps importar` | Administradores: conta os bumps antigos de um canal | `canal` | administradores |
 
 ### Perfil e informações
 
@@ -1049,6 +1080,11 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 | Comando | O que faz | Opções | Quem usa |
 |---|---|---|---|
 | `/antinuke` | Proteção contra staff ou conta invadida que destrói o servidor (só o dono) | — | só o dono |
+| `/ataques ver` | Lista os ataques, como funcionam e o que o bot faz em cada um | — | staff |
+| `/ataques testar` | Diz com qual ataque um texto se parece | `texto` | staff |
+| `/ataques historico` | Mostra os últimos ataques e suspeitas | `pessoa` (opcional) | staff |
+| `/ataques regra-criar` | Administradores: define algo prejudicial e o que fazer com quem postar | `nome`, `trechos`, `acao`, `minimo` (opcional) | administradores |
+| `/ataques regra-lista` | Administradores: mostra e apaga as regras da equipe | — | administradores |
 
 ### Arquivo do servidor
 
@@ -1324,6 +1360,68 @@ O **anti-nuke** e o **arquivo** não aparecem aqui de propósito: só o dono mex
 | Backups diários guardados | 7 | — |
 | Backups após mudança guardados | 8 | — |
 | Guardar cargos dos membros | ligado | Permite devolver os cargos se eles forem apagados. |
+
+## 19. Painel de controle
+
+Uma página no navegador só para quem hospeda o bot. Roda dentro do próprio programa, sem instalar nada, e vem desligada.
+
+| Aba | O que dá para fazer |
+| --- | --- |
+| Visão geral | CPU e memória do bot na última hora, RAM e disco da máquina, banco, backups, resposta do Discord e reiniciar |
+| Servidores | Procurar, ver partes ligadas e permissões que faltam, travar, destravar e remover o bot |
+| Anúncios | Avisar todos ou alguns servidores, e depois marcar como resolvido |
+| Backups | Fazer e baixar o backup de cada servidor e uma cópia do banco inteiro |
+| Registros | As últimas 1000 linhas do bot, com filtro, busca e download. Senhas e tokens aparecem escondidos |
+| Gargalos | O que está pesando, em frases, e o tempo de cada comando, botão, evento, tarefa, consulta ao banco e pedido ao Discord |
+| Testar | Um botão que confere conexão, banco, disco, memória, imagens, áudio, tarefas e cada servidor |
+| Token e senha | Trocar o token do bot e a senha do painel |
+| Histórico | Tudo que foi feito pelo painel |
+
+### Ligar
+
+1. Na máquina do bot, gere uma senha: `openssl rand -base64 24`.
+2. No arquivo `.env`, coloque `PAINEL=1` e a senha em `PAINEL_SENHA=`. Ela precisa de pelo menos 16 caracteres.
+3. Reinicie o bot. No registro aparece o endereço do painel.
+
+### Abrir do seu computador
+
+O painel só atende a própria máquina: ninguém chega nele pela internet. Do seu computador, abra um túnel, deixe a janela aberta e entre em http://localhost:3210:
+
+```
+ssh -L 3210:127.0.0.1:3210 root@IP_DA_VPS
+```
+
+Use a mesma porta dos dois lados. Se mudar `PAINEL_PORTA`, mude as duas.
+
+### Abrir do celular
+
+Precisa de um domínio com HTTPS apontando para a porta 3210. Com o Caddy, o arquivo `/etc/caddy/Caddyfile` fica assim:
+
+```
+painel.seudominio.com {
+    reverse_proxy 127.0.0.1:3210
+}
+```
+
+Coloque `PAINEL_ENDERECO=https://painel.seudominio.com` no `.env` e reinicie. Assim a página de senha fica visível na internet: use uma senha longa. Cinco erros seguidos fecham a entrada por 15 minutos.
+
+### Travar e remover
+
+- **Travar:** o bot fica no servidor, mas não responde a comandos, botões nem mensagens. Anti-nuke, anti-spam e verificação **também param**. Punições e trancas com prazo ainda terminam na hora, e os backups continuam. Sair e adicionar o bot de novo não tira a trava. Ao destravar, os prazos da verificação esperam um dia, para ninguém ser expulso de surpresa.
+- **Remover:** pede o nome do servidor. Pode avisar o dono e bloquear, para o bot sair sozinho se for adicionado de novo.
+- **Restaurar um backup** continua no Discord, com `/backup restaurar`, porque lá dá para ver a prévia.
+
+### Testar
+
+**Testar agora** só confere: não muda nada nem manda mensagem. Em cada servidor, procura permissão que falta, canal ou cargo do `/config` que foi apagado, comandos não registrados e backup atrasado. Para testar o envio, abra o servidor e use **Testar neste servidor**: o bot manda, edita e apaga uma mensagem no canal da equipe.
+
+### Trocar o token ou a senha
+
+A troca pede a senha atual do painel e grava no `.env`. O valor guardado nunca aparece na tela. O token novo é conferido com o Discord antes: se for recusado ou for de outro bot, nada muda. Ele passa a valer ao reiniciar o bot. A senha nova vale na hora.
+
+Se o token parar de valer, o bot fica fora do Discord, mas o painel continua aberto para você colocar o novo. O **Client Secret** do portal não é usado por este bot.
+
+Os anúncios vão para o canal de alertas ou de registros da equipe e não marcam ninguém. Sem esses canais, podem ir para o privado do dono do servidor.
 
 ## Créditos
 

@@ -232,7 +232,7 @@ async function candidatos(ctx, uid) {
   const ligacoes = db.all('SELECT * FROM atendimento_ligacoes').filter((l) => client.guilds.cache.has(l.apelacao) && client.guilds.cache.has(l.principal));
   const deApelacao = new Set(ligacoes.map((l) => l.apelacao));
   const por = (g) => {
-    if (!g || !ctx.cfg(g.id, 'atendimento').ativo) return null;
+    if (!g || ctx.travas?.de(g.id) || !ctx.cfg(g.id, 'atendimento').ativo) return null;
     if (!mapa.has(g.id)) {
       const caso = db.get(`SELECT tipo, criado_em FROM casos WHERE guild = ? AND usuario = ? AND anulado = 0 AND tipo IN (${PUNICOES.map((t) => `'${t}'`).join(', ')}) ORDER BY criado_em DESC LIMIT 1`, g.id, uid);
       mapa.set(g.id, { guild: g, punidoEm: caso?.criado_em ?? 0, tipo: caso?.tipo, aberto: conversa(ctx, g.id, uid)?.estado === 'aberto' });
@@ -287,7 +287,7 @@ async function receberDM(ctx, msg) {
   if (r.n > 30) return; // teto fixo, antes de qualquer consulta ao Discord
   const e = ctx.db.get('SELECT guild FROM atendimento_escolhas WHERE usuario = ? AND em > ?', uid, ctx.agora() - DIA);
   const atalho = e && ctx.client.guilds.cache.get(e.guild);
-  if (atalho && ctx.cfg(atalho.id, 'atendimento').ativo && conversa(ctx, atalho.id, uid)?.estado === 'aberto') return entregar(ctx, atalho, msg, r);
+  if (atalho && !ctx.travas?.de(atalho.id) && ctx.cfg(atalho.id, 'atendimento').ativo && conversa(ctx, atalho.id, uid)?.estado === 'aberto') return entregar(ctx, atalho, msg, r);
   const { espera } = est(ctx); const pend = espera.get(uid);
   if (pend && ctx.agora() - pend.em < 30 * MIN) { if (pend.msgs.length < 10) pend.msgs.push(msg); return; }
   const lista = await candidatos(ctx, uid);

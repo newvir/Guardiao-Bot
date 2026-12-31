@@ -151,7 +151,7 @@ function capturar(guild, { membros = true, completo = true, verif = null, agora 
       afkCanal: guild.afkChannelId ?? null, afkTempo: guild.afkTimeout ?? 300, sistemaCanal: guild.systemChannelId ?? null, sistemaFlags: guild.systemChannelFlags?.bitfield ?? 0,
       regrasCanal: guild.rulesChannelId ?? null, avisosCanal: guild.publicUpdatesChannelId ?? null, idioma: guild.preferredLocale ?? 'en-US',
     },
-    verif: verif ? { ativo: Boolean(verif.ativo), vozId: verif.vozId ?? null, textoId: verif.textoId ?? null, verificadoId: verif.verificadoId ?? null, limitadoId: verif.limitadoId ?? null } : null,
+    verif: verif ? { ativo: Boolean(verif.ativo), vozId: verif.vozId ?? null, textoId: verif.textoId ?? null, verificadoId: verif.verificadoId ?? null, limitadoId: verif.limitadoId ?? null, botsId: verif.botsId ?? null } : null,
     cargos, canais, membros: pessoas, membrosCompleto: membros && completo,
   };
 }
@@ -204,7 +204,7 @@ function validarCopia(o) {
   const doArquivo = new Set(cargos.map((r) => r.id)); const membros = {};
   for (const [k, l] of Object.entries(obj(o.membros ?? {}, 'lista de membros'))) membros[id(k, 'membro')] = [...new Set(vetor(l, 250, 'cargos de membro').map((x) => id(x, 'cargo de membro')))].filter((x) => doArquivo.has(x));
   return { formato: 'bot-backup', versao: 1, criadoEm: num(o.criadoEm, 0, 1e14, 0, 'data'), guild, servidor, cargos, canais, membros, membrosCompleto: o.membrosCompleto === true,
-    verif: v && { ativo: v.ativo === true, ...Object.fromEntries(['vozId', 'textoId', 'verificadoId', 'limitadoId'].map((k) => [k, idOuNulo(v[k], 'verificação')])) } };
+    verif: v && { ativo: v.ativo === true, ...Object.fromEntries(['vozId', 'textoId', 'verificadoId', 'limitadoId', 'botsId'].map((k) => [k, idOuNulo(v[k], 'verificação')])) } };
 }
 function abrirJson(buf) {
   if (buf.length > TAMANHO_MAX) throw new Error('Arquivo grande demais (máximo 8 MB).');
@@ -288,8 +288,8 @@ function comparar(ctx, guild, copia, op = {}) {
   const travaVer = !monta && Boolean(verif?.ativo) !== Boolean(copia.verif?.ativo);
   if (travaVer) avisos.add('A verificação +18 mudou desde a cópia. Mantenho "Ver canais" dos cargos como está hoje.');
   const v = copia.verif ?? {};
-  const emUso = [verif?.vozId, verif?.textoId, verif?.verificadoId, verif?.limitadoId];
-  const daVerif = (id) => !monta && [v.vozId, v.textoId, v.verificadoId, v.limitadoId].includes(id) && !linhagem(ctx, guild, id).some((x) => emUso.includes(x));
+  const emUso = [verif?.vozId, verif?.textoId, verif?.verificadoId, verif?.limitadoId, verif?.botsId];
+  const daVerif = (id) => !monta && [v.vozId, v.textoId, v.verificadoId, v.limitadoId, v.botsId].includes(id) && !linhagem(ctx, guild, id).some((x) => emUso.includes(x));
   const no = (conj, id) => !op.so || linhagem(ctx, guild, id).some((x) => op.so[conj].has(x));
   const p = { mapa, avisos, travaVer, cargos: { faltam: [], diferentes: [], sobram: [], ordem: null }, canais: { faltam: [], diferentes: [], sobram: [] }, servidor: {}, perigo: [], removidasAdmin: [], bots: [] };
   const meus = meusCargos(copia, op); const semBot = new Set();
@@ -792,7 +792,7 @@ async function montarVerificacao(ctx, guild, copia, mapa) {
   if (falta) return `A verificação +18 ficou **desligada**: ${falta}. Rode \`/verificacao configurar\`.`;
   const varios = (l, cache) => l.map((y) => mapa.get(y)).filter((y) => cache.has(y));
   const limitado = guild.roles.cache.has(id('limitadoId')) ? id('limitadoId') : undefined;
-  const estado = { criadoEm: ctx.agora(), prazo: x.prazo, acao: x.acao, lembrados: [], backup: { everyone: x.everyone, cargos: varios(x.cargos, guild.roles.cache), canais: varios(x.canais, guild.channels.cache) }, verificadoId: cargo.id, vozId: voz.id, textoId: texto.id, ...(limitado ? { limitadoId: limitado } : {}), ativo: true };
+  const estado = { criadoEm: ctx.agora(), prazo: x.prazo, acao: x.acao, lembrados: [], backup: { everyone: x.everyone, cargos: varios(x.cargos, guild.roles.cache), canais: varios(x.canais, guild.channels.cache) }, verificadoId: cargo.id, vozId: voz.id, textoId: texto.id, ...(limitado ? { limitadoId: limitado } : {}), ...(guild.roles.cache.has(id('botsId')) ? { botsId: id('botsId') } : {}), ativo: true };
   await texto.send(boasVindas(ctx, estado));
   ctx.salvarVerif(guild.id, estado);
   return null;

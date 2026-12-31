@@ -48,7 +48,7 @@ async function montar({ servidor = {}, guild = {}, antes, pasta = fs.mkdtempSync
     await m.bot.client.login(d.token); await pronto; await d.quieto();
   };
   // Executa as tarefas periódicas uma vez (os relógios reais ficam desligados).
-  m.rodarTarefas = async () => { await m.ctx.varrerTemporarias(); for (const x of m.bot.mods.mapa.values()) for (const t of x.tarefas ?? []) await t.fn(m.ctx); await d.quieto(); };
+  m.rodarTarefas = async () => { await m.ctx.varrerTemporarias(); for (const x of m.bot.mods.mapa.values()) for (const t of x.tarefas ?? []) await t.fn(m.ctx.travas?.paraTarefa(x.nome) ?? m.ctx); await d.quieto(); };
   m.reiniciar = async () => { await m.bot.parar(); await m.ligarBot(); };
   // Erros que o bot escreveu no console: exceções não tratadas em eventos e interações.
   m.errosDoBot = () => saida.filter((x) => x.k === 'error').map((x) => x.a.map((y) => y?.stack ?? String(y)).join(' '));
