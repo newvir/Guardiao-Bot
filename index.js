@@ -1,3 +1,5 @@
+// Antes de qualquer outro arquivo do bot: termina ou desfaz uma troca de versão ou de banco pedida pelo painel.
+const troca = require.main === module ? require('./nucleo/partida').partida(__dirname) : null;
 const fs = require('node:fs');
 const path = require('node:path');
 const { Client, Events, GatewayIntentBits: I, Partials, PermissionFlagsBits: P, InteractionContextType, ApplicationIntegrationType } = require('discord.js');
@@ -101,17 +103,21 @@ if (require.main === module) {
   const comPainel = process.env.PAINEL === '1';
   if (!process.env.DISCORD_TOKEN && !comPainel) { console.error('Preencha DISCORD_TOKEN no arquivo .env'); process.exit(1); }
   process.on('unhandledRejection', (e) => console.error('[não tratado]', e));
-  const bot = criarBot(); let painel = null; let aberto = Promise.resolve(false); const encerrar = (codigo) => Promise.resolve(painel?.fechar()).catch(() => {}).then(() => bot.parar()).finally(() => process.exit(codigo));
-  for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => encerrar(0));
+  const bot = criarBot(); let painel = null; let aberto = Promise.resolve(false); const encerrar = (codigo, como, texto) => Promise.resolve(painel?.fechar(como, texto)).catch(() => {}).then(() => bot.parar()).finally(() => process.exit(codigo));
+  for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { troca.adiar(); encerrar(0); }); process.on('uncaughtExceptionMonitor', (e) => { try { painel?.caiu(e); } catch { /* já está caindo */ } });
+  // A troca só vale com o bot no ar e, se houver painel, com ele aberto: sem o painel, ninguém teria como consertar.
+  troca.aoEstourar(() => { if (!bot.client.isReady()) troca.adiar(); encerrar(1, 'conexao', 'Não ficou pronto em 5 minutos.'); });
+  bot.client.once(Events.ClientReady, async () => { if (!troca.pendente()) return; if (comPainel && !await aberto) { console.error('[partida] o painel não abriu'); encerrar(1); return; } troca.confirmar(); painel?.trocou(); });
   if (comPainel) {
     // O painel é um extra: se não abrir, o bot continua.
-    try { painel = require('./nucleo/painel').criarPainel(bot.ctx, { senha: process.env.PAINEL_SENHA, porta: Number(process.env.PAINEL_PORTA) || 3210, endereco: process.env.PAINEL_ENDERECO || null, segredos: [process.env.DISCORD_TOKEN], env, deFora, sair: () => encerrar(1) }); aberto = painel.ouvir().then((p) => { console.log(`Painel em http://127.0.0.1:${p}`); return true; }, (e) => { console.error(`[painel] não abriu: ${e.message}`); return false; }); } catch (e) { console.error(`[painel] não abriu: ${e.message}`); }
+    try { painel = require('./nucleo/painel').criarPainel(bot.ctx, { senha: process.env.PAINEL_SENHA, porta: Number(process.env.PAINEL_PORTA) || 3210, endereco: process.env.PAINEL_ENDERECO || null, segredos: [process.env.DISCORD_TOKEN], env, deFora, raiz: __dirname, trocando: () => troca.pendente(), sair: () => { troca.adiar(); encerrar(1); } }); aberto = painel.ouvir().then((p) => { console.log(`Painel em http://127.0.0.1:${p}`); return true; }, (e) => { console.error(`[painel] não abriu: ${e.message}`); return false; }); } catch (e) { console.error(`[painel] não abriu: ${e.message}`); }
   }
   bot.client.login(process.env.DISCORD_TOKEN).catch(async (e) => {
     const semToken = e.code === 'TokenInvalid' || /invalid token/i.test(e.message);
     console.error(/disallowed intents/i.test(e.message) ? `Ative "Server Members Intent" e "Message Content Intent"${process.env.PRESENCAS === '1' ? ' e "Presence Intent" (ou apague PRESENCAS=1 do .env)' : ''} na aba Bot do portal do Discord.` : semToken ? 'O Discord recusou o DISCORD_TOKEN. Gere outro no portal e coloque no .env ou na aba "Token e senha" do painel.' : `Não consegui conectar: ${e.message}`);
     // Token errado se conserta pelo painel, então ele fica aberto. No resto, sair faz o sistema tentar de novo.
-    if (!semToken || !await aberto) process.exit(1);
+    const culpaNossa = /disallowed intents/i.test(e.message); if (!culpaNossa) troca.adiar(); // internet fora não quer dizer que a versão nova é ruim
+    if (!semToken || !await aberto) encerrar(1, 'conexao', e.message);
   });
 }
 module.exports = { criarBot, carregarModulos, INTENTS };

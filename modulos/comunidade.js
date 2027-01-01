@@ -262,5 +262,5 @@ CREATE TABLE IF NOT EXISTS comunidade_lembretes (id INTEGER PRIMARY KEY AUTOINCR
     });
   },
   aoDesligar() { for (const t of timers) clearTimeout(t); timers.clear(); },
-  espera, soltarAnuncios, soltarLembretes,
+  espera, soltarAnuncios, soltarLembretes, atualizarSug,
 };

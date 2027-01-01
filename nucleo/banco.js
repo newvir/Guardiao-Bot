@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS quarentena_canais (guild TEXT, usuario TEXT, canal TE
 
 function abrirBanco(arquivo) {
   const sql = new DatabaseSync(arquivo);
-  sql.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
+  // NORMAL: com WAL, não espera o disco a cada gravação. Faltando luz, podem sumir os últimos segundos, mas o banco não estraga.
+  sql.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;');
   sql.exec(ESQUEMA);
   const cache = new Map();
   const prep = (q) => { if (!cache.has(q)) cache.set(q, sql.prepare(q)); return cache.get(q); };

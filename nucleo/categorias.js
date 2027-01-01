@@ -5,13 +5,13 @@ const { explicar } = require('./util');
 const modulo = (nome) => ({ ler: (ctx, g) => ctx.cfg(g, nome).ativo, salvar: (ctx, g, v) => ctx.salvarCfg(g, nome, { ativo: v }) });
 // liga: a parte para de funcionar quando desligada. Sem isso, só os comandos somem. diario: fica no botão "Só o dia a dia".
 const CATEGORIAS = [
-  { id: 'geral', nome: 'Geral', descricao: 'Configurar o bot e ver os comandos.', comandos: ['config', 'modulos', 'instalar', 'ajuda'] },
-  { id: 'estatisticas', nome: 'Estatísticas', descricao: 'Rankings, horas em call, gráficos e contadores.', comandos: ['ranking', 'stats', 'contador', 'estatisticas', 'privacidade'], liga: modulo('estatisticas') },
+  { id: 'geral', nome: 'Geral', descricao: 'Configurar o bot e ver os comandos.', comandos: ['config', 'modulos', 'instalar', 'ajuda', 'privacidade'] },
+  { id: 'estatisticas', nome: 'Estatísticas', descricao: 'Rankings, horas em call, gráficos e contadores.', comandos: ['ranking', 'stats', 'contador', 'estatisticas'], liga: modulo('estatisticas') },
   { id: 'cargos', nome: 'Cargos por atividade', descricao: 'Cargos por horas em call, mensagens ou tempo de casa.', comandos: ['cargo-atividade'], dica: '**Cargos por atividade:** use `/cargo-atividade pronto` para um conjunto pronto, ou `/cargo-atividade niveis` para os seus.',
     liga: { ler: (ctx, g) => { const c = ctx.cfg(g, 'estatisticas'); return c.ativo && (c.cargosAtivos ?? true); }, salvar: (ctx, g, v) => ctx.salvarCfg(g, 'estatisticas', { cargosAtivos: v, ...(v ? { ativo: true } : {}) }) } }, // precisa da contagem ligada
   { id: 'boasvindas', nome: 'Boas-vindas', descricao: 'Mensagem com imagem para quem entra e quem sai.', comandos: ['boas-vindas'], liga: modulo('boasvindas'), dica: '**Boas-vindas:** escolha os canais em `/boas-vindas`.' },
   { id: 'aniversarios', nome: 'Aniversários', descricao: 'Cada um cadastra a data, e o bot dá os parabéns.', comandos: ['aniversario'], liga: modulo('aniversarios'), dica: '**Aniversários:** escolha o canal em `/config` > **Aniversários**.' },
-  { id: 'comunidade', nome: 'Comunidade', descricao: 'Anúncios, sugestões, destaques, lembretes e respostas automáticas.', comandos: ['anuncio', 'sugestao', 'destaques', 'lembrete', 'aviso-impulso', 'resposta-automatica', 'fixar-aviso'] },
+  { id: 'comunidade', nome: 'Comunidade', descricao: 'Anúncios, sugestões, destaques, lembretes, automações e formulários.', comandos: ['anuncio', 'sugestao', 'destaques', 'lembrete', 'aviso-impulso', 'resposta-automatica', 'automacao', 'formulario', 'fixar-aviso'] },
   { id: 'chamar', nome: 'Chamadas', descricao: 'Tags de jogo, call e chat, com tempo de espera.', comandos: ['chamar', 'minhas-tags', 'chamadas'], liga: modulo('chamar'), dica: '**Chamadas:** crie as tags com `/chamadas criar` e publique os botões com `/chamadas painel`.' },
   { id: 'salas', nome: 'Salas temporárias', descricao: 'Cada um cria a própria call, que some quando esvazia.', comandos: ['sala'], liga: modulo('salas'), dica: '**Salas temporárias:** use `/sala configurar`.' },
   { id: 'bump', nome: 'Bump', descricao: 'Lembrete e ranking do /bump do DISBOARD.', comandos: ['bumps'], liga: modulo('bump'), dica: '**Lembrete de bump:** use `/bumps configurar`.' },
@@ -29,7 +29,7 @@ const CATEGORIAS = [
 // Página "Comece aqui" da /ajuda: funcionam num servidor recém-chegado, sem configurar nada antes. O teste de comandos avulsos confere.
 const AVULSOS = ['perfil ver', 'perfil editar', 'ranking', 'stats membro', 'stats servidor', 'lembrete criar', 'aniversario cadastrar', 'avatar', 'info pessoa', 'info servidor', 'tag',
   'punir avisar', 'cargo dar', 'limpar canal', 'limpar usuario', 'trancar canal', 'suspeito', 'nota adicionar', 'apelido corrigir-todos',
-  'montar-servidor criar', 'cargo-atividade pronto', 'estatisticas painel', 'anuncio criar', 'sugestao painel', 'aniversario painel', 'destaques configurar', 'boas-vindas', 'menu-cargos criar', 'fixar-aviso criar', 'resposta-automatica criar', 'backup criar', 'decorar', 'modelos'];
+  'montar-servidor criar', 'cargo-atividade pronto', 'estatisticas painel', 'anuncio criar', 'sugestao painel', 'aniversario painel', 'destaques configurar', 'boas-vindas', 'menu-cargos criar', 'fixar-aviso criar', 'resposta-automatica criar', 'automacao criar', 'formulario criar', 'backup criar', 'decorar', 'modelos'];
 
 function criarCategorias(ctx, comandos) {
   const dona = new Map(CATEGORIAS.flatMap((c) => c.comandos.map((n) => [n, c.id]))); const faltam = [...comandos.keys()].filter((n) => !dona.has(n)); if (faltam.length) throw new Error(`Comando sem categoria: ${faltam.join(', ')}`);

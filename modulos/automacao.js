@@ -98,5 +98,5 @@ CREATE TABLE IF NOT EXISTS automacao_fixos (canal TEXT PRIMARY KEY, guild TEXT, 
     ctx.bus.on('idsTrocados', ({ guild, mapa }) => { const c = ctx.cfg(guild.id, 'automacao'); if (mapa.has(c.canalImpulso)) ctx.salvarCfg(guild.id, 'automacao', { canalImpulso: mapa.get(c.canalImpulso) }); for (const [de, para] of mapa) { ctx.db.run(`UPDATE automacao_respostas SET canal = ? WHERE guild = ? AND canal = ?`, para, guild.id, de); ctx.db.run('UPDATE OR REPLACE automacao_fixos SET canal = ?, mensagem = NULL WHERE guild = ? AND canal = ? AND ? <> ?', para, guild.id, de, de, para); } cacheFixo.delete(guild.id); cacheResp.delete(guild.id); });
   },
   aoDesligar() { for (const p of pendentes.values()) clearTimeout(p.t); pendentes.clear(); },
-  espera,
+  espera, chave,
 };

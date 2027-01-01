@@ -103,7 +103,7 @@ async function vencerCargos(ctx) {
 const avisados = new Set();
 async function darAutomaticos(ctx, m) {
   const { guild } = m; const chave = m.user.bot ? 'autoBots' : 'autoPessoas'; if (!ctx.cfg(guild.id, 'cargos')[chave].length) return;
-  await new Promise((ok) => { setTimeout(ok, espera.ms).unref(); });
+  await require('../nucleo/medidas').pausa(espera.ms);
   const atual = guild.members.cache.get(m.id);
   // pending = ainda não aceitou as regras do servidor. Dar um cargo antes pularia essa etapa.
   if (ctx.desligado || !atual || atual.pending || ctx.emQuarentena(guild.id, m.id)) return;
@@ -262,5 +262,5 @@ CREATE TABLE IF NOT EXISTS cargos_menus (id INTEGER PRIMARY KEY AUTOINCREMENT, g
       for (const x of ctx.db.all('SELECT id, canal, cargos FROM cargos_menus WHERE guild = ?', guild.id)) ctx.db.run('UPDATE cargos_menus SET canal = ?, cargos = ? WHERE id = ?', t(x.canal), JSON.stringify(JSON.parse(x.cargos).map(t)), x.id);
     });
   },
-  espera, vencerCargos,
+  espera, vencerCargos, problemaLivre, problemaEquipe,
 };

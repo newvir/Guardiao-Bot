@@ -1,10 +1,11 @@
 // Troca o token e a senha do painel dentro do arquivo .env, sem mexer nas outras linhas. O valor entra, mas nunca sai daqui.
 const fs = require('node:fs');
-const NOMES = new Set(['DISCORD_TOKEN', 'PAINEL_SENHA']);
+const NOMES = new Set(['DISCORD_TOKEN', 'PAINEL_SENHA', 'PRESENCAS']);
 
 function gravarEnv(arquivo, nome, valor) {
   if (!NOMES.has(nome)) throw new Error(`Não mexo em ${nome}.`);
   if (/[\r\n\0'"`\\]/.test(valor)) throw new Error('Não use aspas, barra invertida nem quebra de linha.');
+  if (nome === 'PRESENCAS' && !/^[01]$/.test(valor)) throw new Error('PRESENCAS só aceita 0 ou 1.');
   let velho = ''; try { velho = fs.readFileSync(arquivo, 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
   const linha = `${nome}='${valor}'`; const re = new RegExp(`^\\s*(?:export\\s+)?${nome}\\s*=`); const linhas = velho.replace(/\r\n/g, '\n').replace(/\n+$/, '').split('\n'); let pos = -1; linhas.forEach((l, k) => { if (re.test(l)) pos = k; }); // repetida: a última é a que vale
   const novas = linhas.filter((l, k) => !re.test(l) || k === pos).map((l) => (re.test(l) ? linha : l)); if (pos < 0) novas.push(linha);

@@ -592,6 +592,29 @@ Reconhece 25 ataques, diz com qual aquilo se parece e por quê. `/ataques ver` m
 - **`/resposta-automatica`** responde sozinha a palavras (`editar` muda uma sem apagar), e **`/fixar-aviso`** mantém um aviso no fim do canal.
 - **`/aviso-impulso`** agradece quem impulsiona o servidor.
 
+### Automações: quando algo acontecer, o bot faz
+
+`/automacao criar` abre um painel com menus. Você escolhe **quando** (entrar, sair, mensagem, reação, ganhar ou perder cargo, entrar ou sair de call, um horário), **onde** ou **para quem**, e até 5 coisas que o bot **faz**: mandar mensagem em um canal ou no privado, responder, reagir, abrir tópico, apagar a mensagem, dar ou tirar cargo, avisar a equipe. A opção `pronta` começa de um exemplo.
+
+- Ela só funciona depois do botão **Ligar**. `/automacao lista` mostra quantas vezes cada uma rodou e o que está errado.
+- Nos textos, `{pessoa}` marca, `{nome}` só escreve o nome, e também há `{servidor}` e `{canal}`. Nenhuma automação marca @everyone.
+- Só dá cargos sem poder: os que mexem no servidor, têm permissão de moderação ou são da verificação são recusados.
+- Não roda para bots, para quem está em quarentena nem durante o modo pânico. Mensagem da equipe nunca é apagada.
+- Um cargo que uma automação deu ou tirou não dispara outra, para duas regras não brigarem para sempre.
+- Com a mesma pessoa, ela espera 1 minuto para repetir. Muda no botão **Nome e espera**.
+- Limites: 30 automações por servidor, 30 execuções por minuto em cada uma e 10 mensagens privadas por minuto. O que passar disso é pulado.
+- Mudar o começo de uma automação ligada a pausa. Rascunho parado some em 1 dia.
+
+### Formulários com respostas para a equipe
+
+Serve para inscrição na equipe, parceria, sugestão de evento. `/formulario criar` abre o painel: adicione até 5 perguntas (limite do Discord), escolha o canal **da equipe** que recebe as respostas e publique o botão.
+
+- Cada resposta chega com **Aprovar** e **Recusar**. A pessoa é avisada no privado, com o motivo se houver.
+- Se escolher um cargo para quem for aprovado, só aprova quem poderia dar esse cargo com `/cargo dar`. Ninguém aprova a própria resposta, a não ser o dono.
+- Uma resposta por vez. Depois de uma recusa, a pessoa espera 7 dias (muda em `/config` > **Formulários**).
+- O canal das respostas não pode ser visível a todos os membros. Perguntas sobre senha, token, cartão e CPF são recusadas.
+- O bot apaga as respostas decididas do banco depois de 180 dias. As mensagens no canal da equipe ficam até alguém apagar.
+
 ## 11. Estatísticas, rankings e cargos por atividade
 
 O bot conta mensagens e tempo em call assim que liga, sem configurar nada. Ele guarda só números. O texto das mensagens não entra aqui.
@@ -670,7 +693,13 @@ No `/config` > **Estatísticas**, escolha o **Canal do ranking automático**. El
 
 ### Privacidade e limpeza
 
-Qualquer pessoa pode usar `/privacidade` para sair. Os números dela são apagados. O dono apaga tudo com `/estatisticas zerar`, e `/estatisticas exportar` baixa uma planilha.
+Qualquer pessoa pode usar `/privacidade` para sair das estatísticas, **baixar** uma cópia do que o bot guarda sobre ela ou **apagar** tudo de uma vez. Vale para este servidor e funciona mesmo com as estatísticas desligadas.
+
+- **Some:** números, aniversário, respostas e cargos da triagem, cartão de perfil, lembretes, votos, nome no ranking de bump, presença em eventos e sorteios passados, respostas de formulários e conversas encerradas com a equipe. As sugestões ficam, sem o nome.
+- **Fica:** punições, notas, denúncias, quarentena, registros de segurança e a conversa ainda aberta com a equipe. As mensagens no Discord e a cópia do `/arquivo`, que é do dono, também não saem por ali.
+- **Cópias do banco:** se você guarda cópias da pasta `dados`, elas ainda têm o que foi apagado depois.
+
+O dono apaga todos os números com `/estatisticas zerar`, e `/estatisticas exportar` baixa uma planilha.
 
 ### Limpeza automática dos arquivos
 
@@ -772,6 +801,7 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 | `/config` | Painel com todas as opções do bot | — | administradores |
 | `/instalar` | Cria os canais da staff e liga as proteções recomendadas | — | administradores |
 | `/ajuda` | Mostra os comandos por assunto, prontos para tocar | — | todos |
+| `/privacidade` | Mostra o que o bot guarda sobre você e deixa baixar ou apagar | — | todos |
 | `/modulos` | Liga, desliga e esconde partes do bot | — | administradores |
 
 ### Verificação +18
@@ -888,6 +918,13 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 | `/resposta-automatica editar` | Muda uma resposta. O que ficar vazio não muda | `numero`, `quando` (opcional), `responder` (opcional), `modo` (opcional), `canal` (opcional), `todos_os_canais` (opcional) | administradores |
 | `/resposta-automatica lista` | Mostra as respostas | — | administradores |
 | `/resposta-automatica apagar` | Apaga uma resposta | `numero` | administradores |
+| `/automacao criar` | Abre o painel para montar uma automação | `pronta` (opcional), `nome` (opcional) | administradores |
+| `/automacao lista` | Mostra as automações e se estão funcionando | — | administradores |
+| `/automacao editar` | Muda, pausa, liga ou apaga uma automação | `numero` | administradores |
+| `/formulario criar` | Cria um formulário e abre o painel dele | `nome` | administradores |
+| `/formulario editar` | Muda, publica, fecha ou apaga um formulário | `numero` | administradores |
+| `/formulario lista` | Mostra os formulários | — | administradores |
+| `/formulario respostas` | Mostra quem respondeu | `numero`, `situacao` (opcional), `pessoa` (opcional) | administradores |
 | `/fixar-aviso criar` | Cria ou troca o aviso | `texto`, `titulo` (opcional), `canal` (opcional) | administradores |
 | `/fixar-aviso remover` | Tira o aviso | `canal` (opcional) | administradores |
 | `/fixar-aviso lista` | Mostra os avisos fixos | — | administradores |
@@ -1030,7 +1067,6 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 | `/stats membro` | Mensagens, tempo em call e posição de alguém | `pessoa` (opcional), `periodo` (opcional) | todos |
 | `/stats canal` | Movimento de um canal e quem mais usa | `canal` (opcional), `periodo` (opcional) | todos |
 | `/stats servidor` | Movimento do servidor, horários e membros | `ver` (opcional), `periodo` (opcional) | todos |
-| `/privacidade` | Escolhe se você entra nas estatísticas deste servidor | — | todos |
 | `/contador criar` | Cria um canal contador | `texto`, `cargo` (opcional), `meta` (opcional) | administradores |
 | `/contador lista` | Mostra os contadores e tudo que dá para escrever neles | — | administradores |
 | `/contador remover` | Apaga um contador e o canal dele | `canal` | administradores |
@@ -1361,21 +1397,24 @@ O **anti-nuke** e o **arquivo** não aparecem aqui de propósito: só o dono mex
 | Backups após mudança guardados | 8 | — |
 | Guardar cargos dos membros | ligado | Permite devolver os cargos se eles forem apagados. |
 
+### Formulários
+
+| Opção | Padrão | Escolhas e dicas |
+|---|---|---|
+| Dias para responder de novo | 7 | Depois de uma recusa. Entre 0 e 365. |
+| Dias guardando as respostas | 180 | Só as já decididas. As mensagens no canal da equipe ficam. Entre 7 e 3650. |
+
 ## 19. Painel de controle
 
 Uma página no navegador só para quem hospeda o bot. Roda dentro do próprio programa, sem instalar nada, e vem desligada.
 
-| Aba | O que dá para fazer |
+| Parte | O que dá para fazer |
 | --- | --- |
-| Visão geral | CPU e memória do bot na última hora, RAM e disco da máquina, banco, backups, resposta do Discord e reiniciar |
-| Servidores | Procurar, ver partes ligadas e permissões que faltam, travar, destravar e remover o bot |
-| Anúncios | Avisar todos ou alguns servidores, e depois marcar como resolvido |
-| Backups | Fazer e baixar o backup de cada servidor e uma cópia do banco inteiro |
-| Registros | As últimas 1000 linhas do bot, com filtro, busca e download. Senhas e tokens aparecem escondidos |
-| Gargalos | O que está pesando, em frases, e o tempo de cada comando, botão, evento, tarefa, consulta ao banco e pedido ao Discord |
-| Testar | Um botão que confere conexão, banco, disco, memória, imagens, áudio, tarefas e cada servidor |
-| Token e senha | Trocar o token do bot e a senha do painel |
-| Histórico | Tudo que foi feito pelo painel |
+| Início | O que precisa de atenção, com o botão que resolve. CPU, memória, disco, versão e reiniciar |
+| Servidores | Ver, testar, travar, destravar e remover. Em **Anúncios**, avisar todos ou alguns |
+| Cópias | Copiar o banco, baixar, voltar para uma cópia, apagar. Cópia diária. Backup de cada servidor |
+| Problemas | **Testar** tudo, **Registros** (com os de antes de reiniciar), **Quedas** e **Lentidão** |
+| Ajustes | **Atualizar** o bot, **Espaço** em disco, **Opções**, **Token e senha** e **Histórico** |
 
 ### Ligar
 
@@ -1410,6 +1449,32 @@ Coloque `PAINEL_ENDERECO=https://painel.seudominio.com` no `.env` e reinicie. As
 - **Travar:** o bot fica no servidor, mas não responde a comandos, botões nem mensagens. Anti-nuke, anti-spam e verificação **também param**. Punições e trancas com prazo ainda terminam na hora, e os backups continuam. Sair e adicionar o bot de novo não tira a trava. Ao destravar, os prazos da verificação esperam um dia, para ninguém ser expulso de surpresa.
 - **Remover:** pede o nome do servidor. Pode avisar o dono e bloquear, para o bot sair sozinho se for adicionado de novo.
 - **Restaurar um backup** continua no Discord, com `/backup restaurar`, porque lá dá para ver a prévia.
+
+### Atualizar pelo painel
+
+Em **Ajustes > Atualizar**, ele mostra o que mudou no GitHub e troca a versão sem terminal:
+
+1. Baixa e testa a versão nova ao lado, sem mexer no bot que está rodando. Se ela não abrir, nada muda.
+2. Faz uma cópia do banco, troca os arquivos e reinicia.
+3. Se o bot não ligar, ou o painel não abrir, volta sozinho para a versão anterior. O Início conta como terminou.
+
+Precisa de: pasta criada com `git clone`, arquivos do usuário que roda o bot, systemd com `Restart=always`, 400 MB livres no disco e uns 220 MB de memória. Recusa se houver arquivo mudado à mão na VPS. Quem controla o seu GitHub controla o bot: ligue a verificação em duas etapas lá.
+
+### Voltar uma cópia do banco
+
+Em **Cópias**, toque em **Voltar para esta**. Pede a senha e a palavra VOLTAR, confere a cópia, guarda o estado atual e reinicia. O que mudou depois da cópia deixa de valer, em todos os servidores. Se o bot não ligar com ela, tudo volta ao que era. Imagens e áudios enviados não fazem parte da cópia.
+
+Ao voltar, a verificação +18 fica um dia sem expulsar ninguém, porque os prazos também voltam no tempo: confira as configurações dela. Lembretes e anúncios agendados daquela época podem sair de novo.
+
+A cópia diária sai de madrugada e guarda as 7 últimas, sem apagar as suas (até 5) nem as feitas antes de uma troca (até 3). Elas ficam na mesma máquina: baixe uma de vez em quando.
+
+### Avisos no seu privado
+
+Em **Ajustes > Opções**, coloque o seu ID. O bot avisa quando o disco ou a memória estão acabando, a cópia falhou, ele caiu e voltou, a máquina pede para reiniciar ou saiu versão nova. Fora do ar, ele não consegue avisar: para isso, use um monitor externo.
+
+### O que continua no terminal
+
+Reiniciar a máquina, atualizar o Ubuntu e mexer no systemd exigem root, e o bot não tem esse poder de propósito. O painel também não aceita comandos livres.
 
 ### Testar
 

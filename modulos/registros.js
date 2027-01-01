@@ -91,7 +91,7 @@ async function aoMudarPerfil(ctx, antes, depois) {
   const texto = [`**Pessoa:** <@${depois.id}> (\`${depois.id}\`)`, ...nomes.map(([k, a, b]) => `**${k}:** ${semLink(a ?? '—')} → ${semLink(b ?? '—')}`), ...(foto ? [depois.avatar ? (png ? '**Foto:** antes e depois' : `**Foto:** [nova](${depois.displayAvatarURL({ size: 512 })})`) : '**Foto:** removida'] : [])].join('\n');
   for (const g of onde.values()) publicar(ctx, g, 'perfis', foto && nomes.length ? 'Foto e nome mudados' : foto ? 'Foto de perfil mudada' : 'Nome mudado', texto, 'info', png ? new AttachmentBuilder(png, { name: nome }) : null, png ? nome : null);
 }
-const dormir = () => new Promise((r) => { setTimeout(r, espera.ms).unref?.(); });
+const dormir = () => require('../nucleo/medidas').pausa(espera.ms);
 
 async function aoApagar(ctx, m) {
   const guild = m.guild ?? ctx.client.guilds.cache.get(m.guildId);

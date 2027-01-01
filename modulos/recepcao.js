@@ -203,5 +203,5 @@ module.exports = {
     guildMemberRemove(ctx, m) { ctx.db.run('DELETE FROM recepcao_fichas WHERE guild = ? AND usuario = ?', m.guild.id, m.id); },
     async channelDelete(ctx, c) { const s = c.guild && salas.get(c.guild.id); if (s?.canal.id === c.id) { salas.delete(c.guild.id); clearInterval(s.rel); clearTimeout(s.t); s.voz?.sair(); } },
   },
-  tempos, salas, audioDe,
+  tempos, salas, audioDe, acertarCargos,
 };
