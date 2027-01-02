@@ -55,6 +55,9 @@ function comparar(a, b) {
 }
 
 // ---- análise ----
+// Conta de propaganda costuma usar o próprio nome como link. NFKC desfaz letras enfeitadas. Ponto é comum em nome de usuário, então lá só vale endereço completo ou .com; em final curto (ana.me), só com barra.
+const LINK = /https?:\/\/|\bt\.me\/|\bwww\.|\bdiscord(?:app)?\.(?:gg|com)\b|(?:^|[^a-z0-9.-])[a-z0-9-]{2,}(?:\.[a-z0-9-]+)*\.(?:(?:com|net|org|xyz|link|site|online|shop|store|click|club)(?:\.br)?(?![\p{L}\p{N}-])|[a-z]{2,10}\/\S)/iu; const LINK_USUARIO = /^(?:www\.|(?:tinder|telegram|onlyfans|privacy|instagram|tiktok|discord|whatsapp)\.(?:com|gg|me))|[a-z0-9_]\.(?:com|net)(?:\.br)?$/i;
+const linkNoNome = (user, apelido) => { const n = (s) => String(s ?? '').normalize('NFKC').replace(/[\u200b-\u200f\u2060\ufeff]/g, ''); return [apelido, user.globalName].find((x) => x && LINK.test(n(x))) ?? (LINK_USUARIO.test(n(user.username)) ? user.username : null); };
 const nomesDe = (user, apelido) => [...new Set([user.username, user.globalName, apelido].filter(Boolean))];
 function analisar(ctx, guildId, user, { apelido, entrouEm = ctx.agora() } = {}) {
   const cfg = ctx.cfg(guildId, 'entrada'); const sinais = [];
@@ -67,6 +70,7 @@ function analisar(ctx, guildId, user, { apelido, entrouEm = ctx.agora() } = {}) 
   const idade = Math.max(0, entrouEm - user.createdTimestamp);
   if (idade < cfg.idadeMinimaDias * DIA) add(idade < DIA ? 35 : 25, `Conta tinha só ${textoDuracao(idade)} ao entrar (mínimo: ${cfg.idadeMinimaDias} dias)`);
   if (!user.avatar) add(10, 'Sem avatar');
+  const link = linkNoNome(user, apelido); if (link) add(40, `Nome com link: "${limpo(cortar(link, 60)).replaceAll('.', '․')}"`, 'forte'); // o ponto trocado não vira link clicável no alerta
 
   const bans = ctx.db.all('SELECT * FROM entrada_banidos WHERE guild = ? AND em >= ? AND usuario <> ? ORDER BY em DESC LIMIT ?', guildId, ctx.agora() - cfg.memoriaBansDias * DIA, user.id, MAX_BANIDOS);
   let nome = null; let foto = null;
@@ -644,5 +648,5 @@ CREATE TABLE IF NOT EXISTS entrada_panico_itens (guild TEXT, tipo TEXT, alvo TEX
   },
   // Sem esperar: restaurar muitos canais demora e atrasaria os outros módulos.
   aoLigar(ctx) { verificarPendencias(ctx).catch((e) => console.error('[entrada]', e)); },
-  _teste: { analisar, decidir, comparar, distancia, raizNome, verificarPendencias, garantirDesafio, quarentenaNossa },
+  _teste: { analisar, decidir, comparar, linkNoNome, distancia, raizNome, verificarPendencias, garantirDesafio, quarentenaNossa },
 };

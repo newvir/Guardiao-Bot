@@ -159,7 +159,7 @@ Se acontecer de novo em 7 dias, a expulsão é sem convite, ou ban, se você pre
 
 ## 5. Contas suspeitas, raids e modo pânico
 
-O bot dá pontos a quem entra: conta nova, sem foto, nome ou foto parecidos com os de alguém banido, entrada logo após um ban. Conta nova sozinha **nunca** é punida.
+O bot dá pontos a quem entra: conta nova, sem foto, link no nome, nome ou foto parecidos com os de alguém banido, entrada logo após um ban. Conta nova sozinha **nunca** é punida.
 
 | Pontos | O que acontece |
 |---|---|
