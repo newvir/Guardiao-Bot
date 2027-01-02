@@ -15,6 +15,9 @@ const PARTES = [
   { nome: 'Votos em sugestões', sql: `SELECT sugestao, voto FROM comunidade_votos WHERE sugestao IN ${COM_VOTO} AND usuario = ?`, some: `DELETE FROM comunidade_votos WHERE sugestao IN ${COM_VOTO} AND usuario = ?` },
   { nome: 'Bumps no ranking', sql: 'SELECT em FROM bump_feitos WHERE guild = ? AND usuario = ?', some: 'UPDATE bump_feitos SET usuario = NULL WHERE guild = ? AND usuario = ?' },
   { nome: 'Respostas de formulários', sql: 'SELECT respostas, estado, em FROM formularios_respostas WHERE guild = ? AND usuario = ?' },
+  { nome: 'Momentos do potinho do casal', sql: 'SELECT texto, em FROM casal_momentos WHERE guild = ? AND usuario = ?', some: 'DELETE FROM casal_momentos WHERE guild = ? AND usuario = ?' },
+  { nome: 'Respostas às perguntas do casal', sql: 'SELECT texto, em FROM casal_respostas WHERE guild = ? AND usuario = ?', some: 'DELETE FROM casal_respostas WHERE guild = ? AND usuario = ?' },
+  { nome: 'Seu nome nos itens das listas do casal', sql: 'SELECT texto, em FROM casal_itens WHERE guild = ? AND usuario = ?', some: 'UPDATE casal_itens SET usuario = NULL WHERE guild = ? AND usuario = ?' },
   { nome: 'Conversas encerradas com a equipe', sql: "SELECT m.direcao, m.conteudo, m.criado_em FROM atendimento_mensagens m WHERE m.guild = ? AND m.usuario = ? AND m.direcao <> 'nota'", chave: 'conversa' },
 ];
 const SO_COPIA = [{ nome: 'Punições', sql: 'SELECT numero, tipo, motivo, criado_em FROM casos WHERE guild = ? AND usuario = ?' }, { nome: 'Sugestões', sql: 'SELECT id, texto, estado, em FROM comunidade_sugestoes WHERE guild = ? AND autor = ?' }];

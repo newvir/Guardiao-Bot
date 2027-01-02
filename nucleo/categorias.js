@@ -21,7 +21,8 @@ const CATEGORIAS = [
   { id: 'protecao', nome: 'Proteção', descricao: 'Spam, contas suspeitas, raids e anti-nuke.', comandos: ['antispam', 'marcacoes', 'suspeito', 'panico', 'limpar-raid', 'antinuke', 'ataques'], diario: true },
   { id: 'verificacao', nome: 'Verificação +18', descricao: 'Verificação de idade, áudio de boas-vindas e triagem.', comandos: ['verificacao', 'painel-simples', 'recepcao', 'triagem'] },
   { id: 'atendimento', nome: 'Atendimento', descricao: 'Conversas da equipe com membros por mensagem privada.', comandos: ['atendimento', 'falar-com-equipe'], diario: true },
-  { id: 'organizar', nome: 'Organizar o servidor', descricao: 'Permissões, canais, cargos, modelos e manutenção.', comandos: ['montar-servidor', 'permissoes', 'estrutura', 'modelos', 'canal', 'servidor', 'copiar-cargos', 'menu-cargos', 'cargo-automatico'] },
+  { id: 'organizar', nome: 'Organizar o servidor', descricao: 'Permissões, canais, cargos, emojis, modelos e manutenção.', comandos: ['montar-servidor', 'permissoes', 'estrutura', 'modelos', 'canal', 'servidor', 'copiar-cargos', 'menu-cargos', 'cargo-automatico', 'emoji', 'meu-modelo'] },
+  { id: 'casal', nome: 'Servidor de casal', descricao: 'Modelos e painéis para um servidor só de duas pessoas.', comandos: ['casal'] },
   { id: 'visual', nome: 'Aparência', descricao: 'Enfeitar nomes e encurtar tags.', comandos: ['decorar', 'tag'] },
   { id: 'backup', nome: 'Backup e cópia', descricao: 'Backups, replicar o servidor e salvar conversas.', comandos: ['backup', 'replicar', 'arquivo'] },
 ];

@@ -35,6 +35,23 @@ Este guia explica como instalar, configurar e usar tudo. Há também dois vídeo
 
 Sua verificação +18 continua valendo. Não precisa rodar `/verificacao configurar` de novo.
 
+### Um convite para cada uso
+
+O bot funciona com menos permissões. Escolha o uso e troque `permissions=` no link pelo número. No painel, **Servidores > Convites** já traz os links prontos para copiar, com a explicação de cada um, e junta dois usos num link só.
+
+| Uso | Para quem | O que não faz | `permissions=` |
+|---|---|---|---|
+| **Completo** | Quem quer o bot inteiro, com moderação, proteção e organização. | — | `1136192686124791` |
+| **Ranking e perfil** | Quem quer números e diversão, sem dar nenhum poder ao bot. | Cargos por atividade e cargo de aniversariante; Contador no nome do canal | `1126174784867392` |
+| **Comunidade** | Quem quer movimentar o servidor: tags, calls que se criam, eventos e sorteios. | Punir, expulsar ou banir; Anti-spam e anti-nuke | `1126209431006800` |
+| **Moderação e proteção** | Quem já tem outros bots e quer este para cuidar da segurança. | Emojis em pacote | `1127395517263607` |
+| **Verificação +18** | Servidor adulto que confere a idade por call, e nada mais. | Punir e anti-spam; Anti-nuke | `1126278156635730` |
+| **Montar e organizar** | Quem vai criar ou arrumar o servidor com modelos. | /montar-servidor com as proteções: use o Completo; Punir e anti-spam | `1136071890038386` |
+| **Servidor de casal** | Servidor só de duas pessoas. | Moderação e proteção, que não fazem falta a dois | `3386772053683792` |
+
+- Os comandos dos outros usos continuam aparecendo. Esconda em `/modulos`.
+- Para mudar depois, abra o link do outro uso e autorize no mesmo servidor, ou edite o cargo do bot.
+
 ### Instalar do zero
 
 1. Instale o Node.js 22.13 ou mais novo.
@@ -43,8 +60,10 @@ Sua verificação +18 continua valendo. Não precisa rodar `/verificacao configu
 4. Abra este link, trocando `SEU_ID` pelo Application ID (fica em General Information):
 
    ```
-   https://discord.com/oauth2/authorize?client_id=SEU_ID&permissions=1136191612382967&integration_type=0&scope=bot+applications.commands
+   https://discord.com/oauth2/authorize?client_id=SEU_ID&permissions=1136192686124791&integration_type=0&scope=bot+applications.commands
    ```
+
+   Esse link pede tudo. Para usar só uma parte do bot, veja [um convite para cada uso](#um-convite-para-cada-uso).
 
 5. No servidor, em Configurações > Cargos, arraste o cargo do bot **acima** dos cargos da staff e do +18 verificado. Ele só mexe em quem está abaixo dele.
 6. Na pasta do bot, abra o PowerShell e rode:
@@ -312,6 +331,79 @@ Todos os modelos têm um canal **#comandos**, para os comandos dos bots não atr
 
 Cargos antigos, canais da equipe, da verificação e os usados pelo bot nunca são apagados. Só administradores escrevem em canais de aviso, ou o Moderador, se a área da equipe estiver ligada.
 
+### Emojis em pacote: `/emoji`
+
+Só o dono. `/emoji enviar` recebe até 5 arquivos de uma vez, ZIP ou imagem, e mostra uma prévia antes de criar.
+
+- **Nome limpo:** `714972-olhinho_128x128.png` vira `olhinho`. Acentos saem, espaços viram `_`. **Mudar nomes** troca vários de uma vez.
+- **Imagem:** PNG grande é encolhido sem cortar. JPG, GIF e WebP precisam ter até 256 KB.
+- **Repetidos:** pula, troca o antigo ou fica com os dois. Nunca passa do limite do servidor (50 parados e 50 animados sem impulso).
+- `/emoji apagar` marca vários num menu, com filtro, **Último envio** e **Marcar todos**. Antes de apagar, entrega um ZIP com a cópia.
+- `/emoji trocar` põe outra imagem com o mesmo nome. Nas mensagens antigas, o de antes aparece como apagado: é limite do Discord.
+- `/emoji baixar` junta todos num ZIP, que serve para levar a outro servidor.
+- Precisa de **Criar expressões** e, para apagar, trocar e renomear, **Gerenciar expressões** no cargo do bot.
+
+### Seu próprio modelo: `/meu-modelo`
+
+Você escreve o servidor num arquivo, e o bot cria. `/meu-modelo exemplo` baixa um ZIP pronto para editar.
+
+1. Edite o `modelo.json`. Ponha as imagens em `emojis` e, se quiser, um `icone.png`.
+2. Compacte tudo e envie em `/meu-modelo enviar`. Só o JSON, ou um TXT, também serve.
+3. Confira a prévia e toque em **Criar aqui**. O modelo fica guardado em `/meu-modelo usar`, para qualquer servidor seu (até 10).
+
+```json
+{
+  "nome": "Meu servidor",
+  "cargos": [
+    {
+      "nome": "Moderador",
+      "cor": "#E74C3C",
+      "separado": true,
+      "poder": "moderador"
+    },
+    {
+      "nome": "VIP",
+      "cor": "#F1C40F",
+      "separado": true
+    }
+  ],
+  "categorias": [
+    {
+      "nome": "📌 Início",
+      "canais": [
+        {
+          "nome": "regras",
+          "escrever": [
+            "Moderador"
+          ],
+          "mensagem": "1. Respeite todo mundo."
+        }
+      ]
+    },
+    {
+      "nome": "⭐ VIP",
+      "ver": [
+        "VIP",
+        "Moderador"
+      ],
+      "canais": [
+        "sala-vip",
+        {
+          "nome": "Call VIP",
+          "tipo": "voz",
+          "limite": 5
+        }
+      ]
+    }
+  ]
+}
+```
+
+- Erro no arquivo? O bot diz a linha ou o canal com problema, e nada é criado.
+- Nas mensagens, `:nome:` vira o emoji do servidor com esse nome, inclusive os do ZIP.
+- Ele só acrescenta. O que já existe com o mesmo nome fica como está, e um cargo antigo não ganha poder.
+- `"poder": "moderador"` dá expulsar, castigar e apagar mensagens. Administrador não entra por arquivo, para um modelo de outra pessoa nunca fazer isso.
+
 ### Arquivar canais: `/canal`
 
 - `/canal arquivar` move um canal, ou todos os de uma categoria, para **Arquivados**. O histórico fica, e só administradores veem.
@@ -483,6 +575,27 @@ Mostra uma prévia e, depois de confirmar, cria tudo e já liga cada parte do bo
   3. quando libera, avisa no mesmo lugar, com o botão **Continuar a montagem**, e repete uma vez no dia seguinte.
 
   Qualquer administrador pode seguir com `/montar-servidor continuar`, a menos que `/config` esteja só para o dono. Nada se repete. Se o bot for desligado no meio, funciona igual. `/montar-servidor desistir` esquece o que faltou. Enquanto faltar um cargo da equipe, os canais que dependem dele não são criados, para nenhum nascer aberto.
+
+### Servidor só de casal: `/casal`
+
+Para um servidor de duas pessoas, sem equipe, regras nem registros. `/casal montar` mostra a prévia, pergunta quem são os dois e cria tudo. Os canais ficam visíveis só para vocês.
+
+| Modelo | Para quem | Canais | Cargos de "como estou" |
+|---|---|---|---|
+| **Longe, mas junto** | Namoro à distância, com horários que não batem | conversa, quando-der, como-estou, contagem, planos-da-viagem, filmes-e-séries, música, 🔊 Call, 🔊 Cinema, 🔊 Dormindo | Livre agora, Ocupado, Dormindo |
+| **Player 2** | Casal que joga quase toda noite | papo, prints, hoje-à-noite, pra-zerar, música, 🔊 Jogando juntos, 🔊 Cada um no seu, 🔊 Sessão pipoca | Topo competitivo, Jogo calmo, Só companhia |
+| **Nossa Casa** | Casal que mora junto e divide a rotina | conversa, mercado, tarefas, contas, planos, cofrinho, música, 🔊 Sala de casa | Em foco, Na rua |
+| **Nosso Cantinho** | Namoro recente: carinho sem cobrança | conversa, combinados, nossas-datas, fotos, cartinhas, potinho, música, 🔊 Só nós, 🔊 Sessão | — |
+| **Só o Essencial** | Juntos há anos, sem paciência para canal demais | conversa, não-esquecer, guardados, música, 🔊 Juntos | — |
+| **Foco a Dois** | Casal que estuda, trabalha e tem metas | conversa, agenda, cofrinho, como-estou, conquistas, música, 🔊 Estudo calado, 🔊 Pausa e papo, canto de cada um | Em foco, Em silêncio |
+
+- **Cargos:** um para cada, com o nome da pessoa, cor própria e os mesmos poderes. Os de "como estou" cada um liga num botão, e somem sozinhos.
+- **Painéis:** listas (mercado, filmes, músicas), nossas datas, como estou, pergunta da semana, potinho de momentos e cofrinho. `/casal painel` publica qualquer um em outro canal.
+- **Pergunta da semana:** domingo à noite. Ninguém vê a resposta do outro até os dois responderem.
+- **Avisos:** só na véspera de uma data. O bot não compara os dois nem diz que alguém sumiu.
+- **Música:** este bot não toca música. Quando um bot de música entra, ele ganha acesso só ao canal **música** e às calls. `/casal musica` confere. Não dê Administrador a ele: assim ele leria tudo.
+- **Falta alguém?** Monte com uma pessoa e use `/casal pessoas` quando a outra entrar.
+- Quem criou o servidor vê todos os canais, inclusive o canto do outro. Quem hospeda o bot tem acesso ao banco, onde ficam as listas e as respostas.
 
 ### Registros
 
@@ -1030,6 +1143,19 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 | `/montar-servidor criar` | Cria o servidor: canais, cargos, registros e tudo do bot já ligado | `versao` (opcional) | administradores |
 | `/montar-servidor continuar` | Termina uma montagem que o Discord limitou no meio | — | administradores |
 | `/montar-servidor desistir` | Esquece o que faltou montar | — | administradores |
+| `/casal montar` | Mostra os modelos e monta o servidor do casal | `modelo` (opcional) | administradores |
+| `/casal pessoas` | Diz quem são os dois e dá o cargo de cada um | `uma`, `outra` | administradores |
+| `/casal musica` | Confere e libera os bots de música nas calls de vocês | — | administradores |
+| `/casal painel` | Publica um painel neste canal | `qual` | administradores |
+| `/emoji enviar` | Dono: cria emojis a partir de ZIPs ou imagens, com os nomes limpos | `arquivo`, `arquivo2` (opcional), `arquivo3` (opcional), `arquivo4` (opcional), `arquivo5` (opcional) | dono |
+| `/emoji apagar` | Dono: escolhe vários emojis e apaga de uma vez | `filtro` (opcional) | dono |
+| `/emoji trocar` | Dono: põe outra imagem no lugar, com o mesmo nome | `emoji`, `imagem` | dono |
+| `/emoji renomear` | Dono: muda o nome de um emoji | `emoji`, `nome` | dono |
+| `/emoji lista` | Dono: mostra os emojis e quantas vagas sobram | — | dono |
+| `/emoji baixar` | Dono: junta todos os emojis num ZIP | — | dono |
+| `/meu-modelo exemplo` | Baixa um ZIP de exemplo, com as instruções | — | administradores |
+| `/meu-modelo enviar` | Guarda o seu modelo e mostra a prévia | `arquivo` | administradores |
+| `/meu-modelo usar` | Abre um modelo guardado para criar aqui ou apagar | — | administradores |
 | `/modelos` | Cria só canais básicos por tema. Para tudo já ligado, use /montar-servidor | — | administradores |
 | `/canal acesso` | Escolhe quais cargos veem e escrevem num canal ou categoria | `canal` (opcional) | administradores |
 | `/canal arquivar` | Guarda canais numa categoria que só administradores veem | `canal` (opcional), `motivo` (opcional) | administradores |
@@ -1411,7 +1537,7 @@ Uma página no navegador só para quem hospeda o bot. Roda dentro do próprio pr
 | Parte | O que dá para fazer |
 | --- | --- |
 | Início | O que precisa de atenção, com o botão que resolve. CPU, memória, disco, versão e reiniciar |
-| Servidores | Ver, testar, travar, destravar e remover. Em **Anúncios**, avisar todos ou alguns |
+| Servidores | Ver, testar, travar, destravar e remover. Em **Convites**, links por uso, prontos para copiar. Em **Anúncios**, avisar todos ou alguns |
 | Cópias | Copiar o banco, baixar, voltar para uma cópia, apagar. Cópia diária. Backup de cada servidor |
 | Problemas | **Testar** tudo, **Registros** (com os de antes de reiniciar), **Quedas** e **Lentidão** |
 | Ajustes | **Atualizar** o bot, **Espaço** em disco, **Opções**, **Token e senha** e **Histórico** |

@@ -1,7 +1,7 @@
 // Desenha as imagens noutra linha de trabalho. No processo principal, um cartão pararia o bot inteiro por até meio segundo: mensagens, anti-spam e botões esperariam.
 const { Worker, isMainThread, parentPort } = require('node:worker_threads');
 
-const FAZ = { perfil: (d) => require('./perfil-imagem').desenharPerfil(d), cartao: (d) => require('./cartao').desenharCartao(d), ranking: (d) => require('./ranking-imagem').desenharRanking(d), painel: (d) => require('./painel-imagem').desenharPainel(d) };
+const FAZ = { perfil: (d) => require('./perfil-imagem').desenharPerfil(d), cartao: (d) => require('./cartao').desenharCartao(d), ranking: (d) => require('./ranking-imagem').desenharRanking(d), emoji: (d) => require('./emoji-imagem').encolher(d), painel: (d) => require('./painel-imagem').desenharPainel(d) };
 // Buffer vira Uint8Array ao passar de uma linha para a outra.
 const comBuffers = (x) => (x instanceof Uint8Array ? Buffer.from(x.buffer, x.byteOffset, x.byteLength) : Array.isArray(x) ? x.map(comBuffers) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, comBuffers(v)])) : x);
 

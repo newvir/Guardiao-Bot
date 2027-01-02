@@ -61,4 +61,23 @@ async function criarZip(arquivo) {
     abortar: () => fh.close().catch(() => {}),
   };
 }
-module.exports = { criarZip };
+
+const inflar = require('node:util').promisify(zlib.inflateRaw);
+/**
+ * Lê um ZIP que já está na memória. quer(nome) diz quais arquivos interessam; os outros nem são abertos.
+ * Nada é gravado em disco com o nome que veio no arquivo, e há teto para cada arquivo e para a soma: um ZIP pequeno pode inchar para gigabytes.
+ */
+async function lerZip(b, { quer = () => true, maxArquivos = 500, maxArquivo = 10e6, maxTotal = 60e6 } = {}) {
+  let f = -1; for (let o = b.length - 22; o >= Math.max(0, b.length - 65_557); o--) if (b.readUInt32LE(o) === 0x06054b50) { f = o; break; }
+  if (f < 0) throw new Error('Este arquivo não é um ZIP, ou está incompleto.'); const n = b.readUInt16LE(f + 10); let o = b.readUInt32LE(f + 16); if (n === 0xffff || o === 0xffffffff) throw new Error('ZIP grande demais.'); if (n > 5000) throw new Error('O ZIP tem arquivos demais.');
+  const l = []; let total = 0; const grandes = [];
+  for (let k = 0; k < n; k++) {
+    if (o + 46 > b.length || b.readUInt32LE(o) !== 0x02014b50) throw new Error('O ZIP está estragado.'); const sinais = b.readUInt16LE(o + 8); const metodo = b.readUInt16LE(o + 10); const crc = b.readUInt32LE(o + 16); const comp = b.readUInt32LE(o + 20); const tam = b.readUInt32LE(o + 24); const tn = b.readUInt16LE(o + 28); const inicio = b.readUInt32LE(o + 42);
+    const nome = b.toString('utf8', o + 46, o + 46 + tn).replaceAll('\\', '/'); o += 46 + tn + b.readUInt16LE(o + 30) + b.readUInt16LE(o + 32); if (nome.endsWith('/') || /(^|\/)(__MACOSX\/|\.)/.test(nome) || !quer(nome)) continue;
+    if (sinais & 1) throw new Error('O ZIP tem senha. Envie um sem senha.'); if (l.length >= maxArquivos) throw new Error(`O ZIP passa de ${maxArquivos} arquivos.`); if (tam > maxArquivo) { grandes.push(nome); continue; } if (![0, 8].includes(metodo)) throw new Error('O ZIP usa uma compressão que não leio. Compacte de novo, do jeito normal.');
+    if (inicio + 30 > b.length || b.readUInt32LE(inicio) !== 0x04034b50) throw new Error('O ZIP está estragado.'); const de = inicio + 30 + b.readUInt16LE(inicio + 26) + b.readUInt16LE(inicio + 28); const cru = b.subarray(de, de + comp); if ((total += tam) > maxTotal) throw new Error(`O conteúdo do ZIP passa de ${Math.round(maxTotal / 1e6)} MB.`);
+    let dados; try { dados = metodo ? await inflar(cru, { maxOutputLength: Math.max(1, tam) }) : Buffer.from(cru); } catch { throw new Error(`Não consegui abrir "${nome.slice(-60)}" dentro do ZIP.`); } if (dados.length !== tam || zlib.crc32(dados) !== crc) throw new Error(`"${nome.slice(-60)}" está estragado dentro do ZIP.`); l.push({ nome, dados });
+  }
+  return { arquivos: l, grandes };
+}
+module.exports = { criarZip, lerZip };

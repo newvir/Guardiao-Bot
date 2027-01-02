@@ -11,7 +11,7 @@ const NECESSARIAS = {
   ViewChannel: 'Ver canais', SendMessages: 'Enviar mensagens', EmbedLinks: 'Inserir links', AttachFiles: 'Anexar arquivos', ReadMessageHistory: 'Ver histórico de mensagens', AddReactions: 'Adicionar reações', MentionEveryone: 'Mencionar @everyone e cargos',
   ManageRoles: 'Gerenciar cargos', ManageChannels: 'Gerenciar canais', ManageGuild: 'Gerenciar servidor', ManageMessages: 'Gerenciar mensagens', ManageThreads: 'Gerenciar tópicos', ManageWebhooks: 'Gerenciar webhooks', ViewAuditLog: 'Ver registro de auditoria',
   CreatePublicThreads: 'Criar tópicos públicos', CreatePrivateThreads: 'Criar tópicos privados', SendMessagesInThreads: 'Enviar mensagens em tópicos', CreateInstantInvite: 'Criar convite',
-  KickMembers: 'Expulsar membros', BanMembers: 'Banir membros', ModerateMembers: 'Aplicar castigo a membros', Connect: 'Conectar', Speak: 'Falar', MoveMembers: 'Mover membros', MuteMembers: 'Silenciar membros na voz', ManageNicknames: 'Gerenciar apelidos', UseExternalApps: 'Usar apps externos', CreateGuildExpressions: 'Criar expressões',
+  KickMembers: 'Expulsar membros', BanMembers: 'Banir membros', ModerateMembers: 'Aplicar castigo a membros', Connect: 'Conectar', Speak: 'Falar', MoveMembers: 'Mover membros', MuteMembers: 'Silenciar membros na voz', ManageNicknames: 'Gerenciar apelidos', UseExternalApps: 'Usar apps externos', CreateGuildExpressions: 'Criar expressões', ManageGuildExpressions: 'Gerenciar expressões',
 };
 
 const linha = (...c) => new ActionRowBuilder().addComponents(...c);

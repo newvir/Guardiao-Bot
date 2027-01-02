@@ -8,7 +8,7 @@ function apito() { // 1,2 s de som, para testar a conversão de áudio
 }
 
 function conferirServidor(ctx, g, falta) {
-  if (!g.available) return erro('O Discord diz que este servidor está fora do ar.'); if (ctx.travas.de(g.id)) return aviso('Travado por você: o bot não responde lá.'); const p = []; const f = falta(g); if (f.length) p.push(`Faltam permissões: ${f.join(', ')}.`);
+  if (!g.available) return erro('O Discord diz que este servidor está fora do ar.'); if (ctx.travas.de(g.id)) return aviso('Travado por você: o bot não responde lá.'); const p = []; const f = falta(g); if (f.length) p.push(`Faltam permissões: ${f.join(', ')}. Se convidaram o bot só para um uso, é normal.`);
   const sumidos = []; for (const m of ctx.modulos.values()) { const c = ctx.cfg(g.id, m.nome); for (const x of m.campos ?? []) { const onde = /^cana(l|is)$/.test(x.tipo) ? g.channels.cache : /^cargos?$/.test(x.tipo) ? g.roles.cache : null; if (onde && [c?.[x.chave]].flat().some((id) => typeof id === 'string' && id && !onde.has(id))) sumidos.push(`${m.titulo} > ${x.nome}`); } }
   if (sumidos.length) p.push(`Canal ou cargo apagado no /config: ${sumidos.slice(0, 6).join('; ')}${sumidos.length > 6 ? ` e mais ${sumidos.length - 6}` : ''}.`);
   if (!ctx.db.get('SELECT 1 AS x FROM comandos_servidor WHERE guild = ?', g.id)) p.push('Os comandos não foram registrados: reinicie o bot.');

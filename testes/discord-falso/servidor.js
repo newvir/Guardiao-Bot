@@ -219,7 +219,7 @@ class DiscordFalso {
       const pedacos = []; for await (const p of req) pedacos.push(p);
       const bruto = Buffer.concat(pedacos);
       if (!u.pathname.startsWith('/api')) {
-        const a = u.pathname.startsWith('/avatars/') || parseInt(u.searchParams.get('ex') ?? '0', 16) * 1000 > this.agora() ? this.arquivos.get(u.pathname) : null;
+        const a = /^\/(avatars|emojis)\//.test(u.pathname) || parseInt(u.searchParams.get('ex') ?? '0', 16) * 1000 > this.agora() ? this.arquivos.get(u.pathname) : null;
         res.writeHead(a ? 200 : 404, { 'content-type': a?.tipo ?? 'text/plain', 'content-length': a?.dados.length ?? 0 }); res.end(a?.dados); return;
       }
       const rota = u.pathname.replace(/^\/api(\/v\d+)?/, '');

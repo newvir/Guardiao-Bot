@@ -8,7 +8,7 @@ const { criarContexto } = require('./nucleo/contexto');
 const { MIN, explicar } = require('./nucleo/util');
 const { criarCategorias } = require('./nucleo/categorias');
 
-const INTENTS = [I.Guilds, I.GuildMembers, I.GuildModeration, I.GuildVoiceStates, I.GuildMessages, I.MessageContent, I.DirectMessages, I.GuildInvites, I.GuildWebhooks, I.AutoModerationExecution, I.GuildMessageReactions];
+const INTENTS = [I.Guilds, I.GuildMembers, I.GuildModeration, I.GuildVoiceStates, I.GuildMessages, I.MessageContent, I.DirectMessages, I.GuildInvites, I.GuildWebhooks, I.AutoModerationExecution, I.GuildMessageReactions, I.GuildExpressions];
 // Como cada evento aparece na aba Gargalos do painel.
 const NOME_EVENTO = { messageCreate: 'mensagem nova', messageUpdate: 'mensagem editada', messageDelete: 'mensagem apagada', messageDeleteBulk: 'mensagens apagadas', guildMemberAdd: 'entrada', guildMemberRemove: 'saída', guildMemberUpdate: 'membro mudou', voiceStateUpdate: 'movimento em call', guildAuditLogEntryCreate: 'auditoria', messageReactionAdd: 'reação', messageReactionRemove: 'reação tirada', channelCreate: 'canal criado', channelUpdate: 'canal mudou', channelDelete: 'canal apagado', roleCreate: 'cargo criado', roleUpdate: 'cargo mudou', roleDelete: 'cargo apagado', guildBanAdd: 'banimento', guildBanRemove: 'banimento tirado', inviteCreate: 'convite criado', inviteDelete: 'convite apagado', presenceUpdate: 'presença' };
 

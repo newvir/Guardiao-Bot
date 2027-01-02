@@ -6,7 +6,7 @@ const { DiscordFalso, ErroUsuario, textoDe, componentes } = require('./acoes');
 const { P } = require('./permissoes');
 
 // As mesmas que o /instalar pede (NECESSARIAS em modulos/geral.js): se faltar alguma lá, os testes quebram aqui.
-const BOT_PERMS = ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles', 'ReadMessageHistory', 'AddReactions', 'MentionEveryone', 'ManageRoles', 'ManageChannels', 'ManageGuild', 'ManageMessages', 'ManageThreads', 'ManageWebhooks', 'ViewAuditLog', 'CreatePublicThreads', 'CreatePrivateThreads', 'SendMessagesInThreads', 'CreateInstantInvite', 'KickMembers', 'BanMembers', 'ModerateMembers', 'Connect', 'Speak', 'MoveMembers', 'MuteMembers', 'ManageNicknames', 'UseExternalApps', 'CreateGuildExpressions'].reduce((a, n) => a | P[n], 0n);
+const BOT_PERMS = ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles', 'ReadMessageHistory', 'AddReactions', 'MentionEveryone', 'ManageRoles', 'ManageChannels', 'ManageGuild', 'ManageMessages', 'ManageThreads', 'ManageWebhooks', 'ViewAuditLog', 'CreatePublicThreads', 'CreatePrivateThreads', 'SendMessagesInThreads', 'CreateInstantInvite', 'KickMembers', 'BanMembers', 'ModerateMembers', 'Connect', 'Speak', 'MoveMembers', 'MuteMembers', 'ManageNicknames', 'UseExternalApps', 'CreateGuildExpressions', 'ManageGuildExpressions'].reduce((a, n) => a | P[n], 0n);
 
 // Só alguns módulos: copia o projeto para uma pasta temporária. Útil enquanto outro módulo está quebrado.
 function projeto(lista) {
