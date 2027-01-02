@@ -102,7 +102,7 @@ describe('/instalar', () => {
 });
 
 describe('verificação +18', () => {
-  const configurar = async (m, op = {}) => { const r = await m.d.usarComando(m.admin, m.geral, 'verificacao configurar', op); assert.match(r.texto, /nada foi alterado/); const f = await m.d.clicar(m.admin, r, 'Aplicar'); assert.match(f.texto, /Pronto/); return m.ctx.verif(m.g.id); };
+  const configurar = async (m, op = {}) => { const r = await m.d.usarComando(m.admin, m.geral, 'configurar', op); assert.match(r.texto, /nada foi alterado/); const f = await m.d.clicar(m.admin, r, 'Aplicar'); assert.match(f.texto, /Pronto/); return m.ctx.verif(m.g.id); };
   test('fluxo inteiro: bloqueia, verifica por voz, limitado, reverifica e remove', usar({ antes: (d, g) => ({ aberto: d.criarCanal(g, { nome: 'aberto', overwrites: [{ id: g.id, allow: ['ViewChannel'] }] }), livre: d.criarCanal(g, { nome: 'livre' }), adulto: d.criarCanal(g, { nome: 'adulto', nsfw: true }), cargoAntigo: d.criarCargo(g, { nome: 'Antigo', permissoes: ['ViewChannel'], posicao: 1 }) }) }, async (m) => {
     const { d, g, admin, ana, geral, aberto, livre, adulto } = m;
     const permsAntes = JSON.stringify([[...g.roles.values()].map((r) => [r.id, r.permissions]), [...g.channels.values()].map((c) => [c.id, c.permission_overwrites])]);
@@ -113,8 +113,8 @@ describe('verificação +18', () => {
     await assert.rejects(d.enviarMensagem(ana, texto, 'oi'), /Missing Permissions/);
 
     // acesso limitado
-    assert.match((await d.usarComando(admin, geral, 'verificacao canal-livre', { canal: adulto, liberar: true })).texto, /\+18/);
-    await d.usarComando(admin, geral, 'verificacao canal-livre', { canal: livre, liberar: true });
+    assert.match((await d.usarComando(admin, geral, 'canal-livre', { canal: adulto, liberar: true })).texto, /\+18/);
+    await d.usarComando(admin, geral, 'canal-livre', { canal: livre, liberar: true });
     const [painel] = d.msgsDe(texto);
     assert.match((await d.clicar(ana, painel, 'limitado')).texto, /liberado/);
     assert.ok(ve(m, ana, livre)); assert.ok(!ve(m, ana, geral)); assert.ok(!ve(m, ana, adulto));
@@ -125,14 +125,14 @@ describe('verificação +18', () => {
     await d.entrarVoz(g, ana, e.vozId);
     assert.ok(g.members.get(ana.id).roles.includes(e.verificadoId)); assert.ok(!g.members.get(ana.id).roles.includes(e.limitadoId));
     assert.equal(d.canalDeVoz(g, ana), null); assert.ok(ve(m, ana, geral)); assert.ok(ve(m, ana, adulto)); assert.ok(!ve(m, ana, texto));
-    assert.match((await d.usarComando(admin, geral, 'verificacao status')).texto, /ativa[\s\S]*Verificados: \*\*1/);
+    assert.match((await d.usarComando(admin, geral, 'status')).texto, /ativa[\s\S]*Verificados: \*\*1/);
 
     // refazer
-    await d.usarComando(admin, geral, 'verificacao reverificar', { membro: ana });
+    await d.usarComando(admin, geral, 'reverificar', { membro: ana });
     assert.ok(!ve(m, ana, geral));
 
     // remover restaura tudo
-    const r = await d.clicar(admin, await d.usarComando(admin, geral, 'verificacao canal-livre', { canal: livre, liberar: false }).then(() => d.usarComando(admin, geral, 'verificacao remover')), 'Remover');
+    const r = await d.clicar(admin, await d.usarComando(admin, geral, 'canal-livre', { canal: livre, liberar: false }).then(() => d.usarComando(admin, geral, 'remover-verificacao')), 'Remover');
     assert.match(r.texto, /removida/); assert.ok(!g.channels.has(e.vozId)); assert.ok(!g.roles.has(e.verificadoId)); assert.ok(ve(m, ana, geral));
     const norm = (s) => JSON.stringify(JSON.parse(s).map((l) => l.map(([id, v]) => [id, Array.isArray(v) ? v.filter((o) => o.allow !== '0' || o.deny !== '0') : v])));
     assert.equal(norm(JSON.stringify([[...g.roles.values()].map((x) => [x.id, x.permissions]), [...g.channels.values()].map((c) => [c.id, c.permission_overwrites])])), norm(permsAntes));
@@ -160,13 +160,13 @@ describe('verificação +18', () => {
   }));
   test('falta de permissão no meio desfaz tudo', usar({}, async (m) => {
     const { d, g, admin, geral, ana } = m; const antes = [g.channels.size, g.roles.size];
-    const r = await d.usarComando(admin, geral, 'verificacao configurar');
+    const r = await d.usarComando(admin, geral, 'configurar');
     d.falharProximas({ metodo: 'PATCH', rota: new RegExp(`/roles/${g.id}$`), status: 403, code: 50013, mensagem: 'Missing Permissions' });
     assert.match((await d.clicar(admin, r, 'Aplicar')).texto, /Desfiz tudo/);
     assert.deepEqual([g.channels.size, g.roles.size], antes); assert.ok(ve(m, ana, geral)); assert.equal(m.ctx.verif(g.id), null);
   }));
   test('bot sem permissões diz quais faltam', usar({ guild: { permissoesBot: ['ViewChannel', 'SendMessages'] } }, async (m) => {
-    assert.match((await m.d.usarComando(m.admin, m.geral, 'verificacao configurar')).texto, /Gerenciar cargos/); limpo(m);
+    assert.match((await m.d.usarComando(m.admin, m.geral, 'configurar')).texto, /Gerenciar cargos/); limpo(m);
   }));
   test('prazo: expulsa com convite só quem entrou depois e não se verificou', usar({}, async (m) => {
     const { d, g, ana } = m; await configurar(m, { prazo: 24, acao: 'expulsar' });
@@ -243,7 +243,6 @@ describe('punições do núcleo', () => {
       assert.ok(r.ok, `${tipo}: ${r.erro}`); assert.match(d.caixaDeEntrada(u).map(textoDe).join(), /motivo x/, tipo); assert.match(textoDe(d.msgsDe(logs).at(-1)), /Caso #/);
       assert.equal(g.members.has(u.id), !['kick', 'softban', 'ban'].includes(tipo)); assert.equal(g.bans.has(u.id), tipo === 'ban');
     }
-    m.d.requisicoes = m.d.requisicoes.filter((e) => !(e.metodo === 'GET' && /\/bans\/\d+$/.test(e.rota))); // o softban pergunta antes se a pessoa já está banida
     limpo(m);
   }));
   test('automático nunca pune staff, bots nem o dono', fim(async () => {

@@ -22,7 +22,6 @@ Este guia explica como instalar, configurar e usar tudo. Há também dois vídeo
 16. [Problemas comuns](#16-problemas-comuns)
 17. [Todos os comandos](#17-todos-os-comandos)
 18. [Todas as opções do /config](#18-todas-as-opções-do-config)
-19. [Painel de controle](#19-painel-de-controle)
 
 ## 1. Instalar ou atualizar
 
@@ -33,24 +32,7 @@ Este guia explica como instalar, configurar e usar tudo. Há também dois vídeo
 3. Copie os arquivos novos por cima dos antigos. **Não apague `.env` nem `dados`.** Rode `npm.cmd install` de novo: esta versão usa bibliotecas novas para tocar áudio.
 4. Siga os passos 3 a 7 da instalação do zero, abaixo.
 
-Sua verificação +18 continua valendo. Não precisa rodar `/verificacao configurar` de novo.
-
-### Um convite para cada uso
-
-O bot funciona com menos permissões. Escolha o uso e troque `permissions=` no link pelo número. No painel, **Servidores > Convites** já traz os links prontos para copiar, com a explicação de cada um, e junta dois usos num link só.
-
-| Uso | Para quem | O que não faz | `permissions=` |
-|---|---|---|---|
-| **Completo** | Quem quer o bot inteiro, com moderação, proteção e organização. | — | `1136192686124791` |
-| **Ranking e perfil** | Quem quer números e diversão, sem dar nenhum poder ao bot. | Cargos por atividade e cargo de aniversariante; Contador no nome do canal | `1126174784867392` |
-| **Comunidade** | Quem quer movimentar o servidor: tags, calls que se criam, eventos e sorteios. | Punir, expulsar ou banir; Anti-spam e anti-nuke | `1126209431006800` |
-| **Moderação e proteção** | Quem já tem outros bots e quer este para cuidar da segurança. | Emojis em pacote | `1127395517263607` |
-| **Verificação +18** | Servidor adulto que confere a idade por call, e nada mais. | Punir e anti-spam; Anti-nuke | `1126278156635730` |
-| **Montar e organizar** | Quem vai criar ou arrumar o servidor com modelos. | /montar-servidor com as proteções: use o Completo; Punir e anti-spam | `1136071890038386` |
-| **Servidor de casal** | Servidor só de duas pessoas. | Moderação e proteção, que não fazem falta a dois | `3386772053683792` |
-
-- Os comandos dos outros usos continuam aparecendo. Esconda em `/modulos`.
-- Para mudar depois, abra o link do outro uso e autorize no mesmo servidor, ou edite o cargo do bot.
+Sua verificação +18 continua valendo. Não precisa rodar `/configurar` de novo.
 
 ### Instalar do zero
 
@@ -60,10 +42,8 @@ O bot funciona com menos permissões. Escolha o uso e troque `permissions=` no l
 4. Abra este link, trocando `SEU_ID` pelo Application ID (fica em General Information):
 
    ```
-   https://discord.com/oauth2/authorize?client_id=SEU_ID&permissions=1136192686124791&integration_type=0&scope=bot+applications.commands
+   https://discord.com/oauth2/authorize?client_id=SEU_ID&permissions=1136191612382967&integration_type=0&scope=bot+applications.commands
    ```
-
-   Esse link pede tudo. Para usar só uma parte do bot, veja [um convite para cada uso](#um-convite-para-cada-uso).
 
 5. No servidor, em Configurações > Cargos, arraste o cargo do bot **acima** dos cargos da staff e do +18 verificado. Ele só mexe em quem está abaixo dele.
 6. Na pasta do bot, abra o PowerShell e rode:
@@ -102,7 +82,7 @@ Várias regras têm três modos: **Desligado**, **Só avisar a equipe** e **Agir
 
 ## 3. Verificação +18
 
-**Ligar:** `/verificacao configurar`. Escolha o prazo, o que acontece no fim dele e se haverá acesso limitado. O bot mostra uma prévia; clique em **Aplicar**.
+**Ligar:** `/configurar`. Escolha o prazo, o que acontece no fim dele e se haverá acesso limitado. O bot mostra uma prévia; clique em **Aplicar**.
 
 > Os membros atuais também perdem o acesso até se verificarem.
 
@@ -117,12 +97,10 @@ Várias regras têm três modos: **Desligado**, **Só avisar a equipe** e **Agir
 - Quem é arrastado por um moderador, ou vem de outra chamada, não é verificado. Precisa sair e entrar na sala por conta própria.
 - Quem está em quarentena não consegue se verificar.
 - Se a sala perder a marca de idade, ninguém é verificado e a staff recebe um alerta.
-- Dúvida sobre alguém? `/verificacao reverificar` tira o cargo, avisa a pessoa e recomeça o prazo. A equipe também pode usar.
-- **Alguém não consegue entrar na call?** `/verificacao aprovar` libera à mão. Só administradores, com motivo. Fica no registro e no `/verificacao status`. Quem disse ter menos de 18 na triagem ou está em quarentena é recusado.
-- `/verificacao canal-livre` escolhe o que vê quem optou pelo **Acesso limitado**. Canais +18 não podem ser liberados.
-- **Outros bots (música, enquetes):** bot não se verifica. Quem não vê os canais recebe o cargo **Bots (verificação)**, inclusive bot que entrar depois. `/verificacao bots` mostra o que cada um não consegue fazer, por quê, e tem o botão para liberar. Não mexe no que foi negado de propósito a um bot nem em canal trancado.
+- Dúvida sobre alguém? `/reverificar` tira o cargo e a pessoa refaz.
+- `/canal-livre` escolhe o que vê quem optou pelo **Acesso limitado**. Canais +18 não podem ser liberados.
 - `/painel-simples` publica dois botões de cargo. É autodeclaração: não prova idade.
-- `/verificacao remover` desfaz tudo e restaura as permissões. Os canais voltam a abrir para todos.
+- `/remover-verificacao` desfaz tudo e restaura as permissões. Os canais voltam a abrir para todos.
 
 ### Como o bot recebe quem chega
 
@@ -138,7 +116,7 @@ Sem canal de boas-vindas, o aviso vai no canal de mensagens do sistema ou no pri
 
 **O áudio vem desligado.** A triagem funciona sem ele.
 
-`/recepcao ligar` faz o bot entrar na call de verificação e tocar um áudio para quem chega. Se o servidor não tem a verificação +18, ele cria a call **👋 Recepção**. Essa call só recebe as pessoas: quem confirma a idade é a verificação do `/verificacao configurar`.
+`/recepcao ligar` faz o bot entrar na call de verificação e tocar um áudio para quem chega. Se o servidor não tem a verificação +18, ele cria a call **👋 Recepção**. Essa call só recebe as pessoas: quem confirma a idade é a verificação do `/configurar`.
 
 1. A pessoa entra e ganha o cargo +18 **na hora**. Pode sair quando quiser.
 2. Num certo segundo do áudio, o bot marca a pessoa no chat da call, com o botão **Responder**. O formulário é particular, e a marcação some depois.
@@ -150,7 +128,7 @@ Sem canal de boas-vindas, o aviso vai no canal de mensagens do sistema ou no pri
 
 **Perguntas:** gênero, idade ou data de nascimento, status de relacionamento, DM e região. O formulário do Discord aceita só 5 campos, por isso idade e nascimento dividem um: a pessoa escreve `27` ou `25/08/1998`. Em `/config` > **Recepção**, cada uma pode ser obrigatória, opcional ou desligada, e você muda as opções de resposta. As respostas podem virar cargos, que o bot cria na primeira vez que alguém escolhe.
 
-**Dados:** da data de nascimento ficam só o dia e o mês. Quem responder menos de 18 anos perde o cargo +18, a idade não é guardada, e a equipe é avisada. Se foi engano, qualquer pessoa da equipe libera no botão do aviso, e administradores também com `/recepcao liberar`. As respostas são apagadas quando a pessoa sai do servidor ou toca em **Apagar minhas respostas**.
+**Dados:** da data de nascimento ficam só o dia e o mês. Quem responder menos de 18 anos perde o cargo +18, a idade não é guardada, e a equipe é avisada. Se foi engano, use `/recepcao liberar`. As respostas são apagadas quando a pessoa sai do servidor ou toca em **Apagar minhas respostas**.
 
 O chat da call fica com o histórico oculto para os membros. Administradores veem tudo.
 
@@ -178,7 +156,7 @@ Se acontecer de novo em 7 dias, a expulsão é sem convite, ou ban, se você pre
 
 ## 5. Contas suspeitas, raids e modo pânico
 
-O bot dá pontos a quem entra: conta nova, sem foto, link no nome, nome ou foto parecidos com os de alguém banido, entrada logo após um ban. Conta nova sozinha **nunca** é punida.
+O bot dá pontos a quem entra: conta nova, sem foto, nome ou foto parecidos com os de alguém banido, entrada logo após um ban. Conta nova sozinha **nunca** é punida.
 
 | Pontos | O que acontece |
 |---|---|
@@ -228,8 +206,7 @@ O bot dá pontos a quem entra: conta nova, sem foto, link no nome, nome ou foto 
 - O Discord não deixa apagar em massa mensagens com mais de 14 dias.
 - **`/lento`:** modo lento de um canal, de `1s` a `6h`. Use `0` para desligar.
 - **`/voz`:** move uma pessoa ou a sala inteira, desconecta e fecha o microfone.
-- **`/trancar`:** deixa um canal, categoria ou o servidor só para leitura. `/destrancar` devolve as permissões de antes. Com `duracao` (`30m`, `2h`), reabre sozinho. `/trancar lista` mostra o que está trancado e até quando.
-- **`/punidos`:** quem está silenciado, em quarentena ou banido com prazo agora.
+- **`/trancar`:** deixa um canal, categoria ou o servidor só para leitura. `/destrancar` devolve as permissões de antes.
 - **`/equipe resumo`:** conta as ações de cada moderador.
 - **`/auditoria`:** mostra quem fez o quê, além dos 45 dias que o Discord guarda.
 
@@ -243,8 +220,6 @@ Cada tipo de registro pode ir para um canal próprio, em `/config` > Registros.
 4. Mensagens que começam com `//` são notas internas.
 
 Os botões do cartão fecham, bloqueiam, mostram o histórico, mandam uma resposta pronta e aceitam ou recusam uma apelação. Para começar você a conversa, use `/atendimento abrir`.
-
-**Pelo servidor:** qualquer pessoa pode usar `/falar-com-equipe`. `/atendimento painel` publica um botão que faz o mesmo. A resposta chega no privado; se ele estiver fechado, a pessoa é avisada.
 
 ### Quem foi banido pode contestar
 
@@ -270,7 +245,6 @@ A mensagem de banimento passa a levar esse convite.
 ### Cargos no dia a dia
 
 - **`/cargo dar`** e **`/cargo tirar`:** com `duracao`, o cargo sai sozinho no fim do prazo. `/cargo temporarios` mostra os que têm prazo.
-- **`/cargo varios`:** dá ou tira um cargo de até 25 pessoas escolhidas, de quem tem outro cargo ou de todos. Mostra a prévia antes.
 - **`/cargo-automatico`:** cargos que todos recebem ao entrar, separados para pessoas e bots. Quem cai na quarentena só recebe depois de liberado.
 - **`/menu-cargos criar`:** publica um botão em que cada pessoa escolhe os próprios cargos, até 25. Com `um_so`, só dá para ter um, o que serve bem para cores.
 
@@ -330,79 +304,6 @@ Todos os modelos têm um canal **#comandos**, para os comandos dos bots não atr
 4. Clique em **Criar**.
 
 Cargos antigos, canais da equipe, da verificação e os usados pelo bot nunca são apagados. Só administradores escrevem em canais de aviso, ou o Moderador, se a área da equipe estiver ligada.
-
-### Emojis em pacote: `/emoji`
-
-Só o dono. `/emoji enviar` recebe até 5 arquivos de uma vez, ZIP ou imagem, e mostra uma prévia antes de criar.
-
-- **Nome limpo:** `714972-olhinho_128x128.png` vira `olhinho`. Acentos saem, espaços viram `_`. **Mudar nomes** troca vários de uma vez.
-- **Imagem:** PNG grande é encolhido sem cortar. JPG, GIF e WebP precisam ter até 256 KB.
-- **Repetidos:** pula, troca o antigo ou fica com os dois. Nunca passa do limite do servidor (50 parados e 50 animados sem impulso).
-- `/emoji apagar` marca vários num menu, com filtro, **Último envio** e **Marcar todos**. Antes de apagar, entrega um ZIP com a cópia.
-- `/emoji trocar` põe outra imagem com o mesmo nome. Nas mensagens antigas, o de antes aparece como apagado: é limite do Discord.
-- `/emoji baixar` junta todos num ZIP, que serve para levar a outro servidor.
-- Precisa de **Criar expressões** e, para apagar, trocar e renomear, **Gerenciar expressões** no cargo do bot.
-
-### Seu próprio modelo: `/meu-modelo`
-
-Você escreve o servidor num arquivo, e o bot cria. `/meu-modelo exemplo` baixa um ZIP pronto para editar.
-
-1. Edite o `modelo.json`. Ponha as imagens em `emojis` e, se quiser, um `icone.png`.
-2. Compacte tudo e envie em `/meu-modelo enviar`. Só o JSON, ou um TXT, também serve.
-3. Confira a prévia e toque em **Criar aqui**. O modelo fica guardado em `/meu-modelo usar`, para qualquer servidor seu (até 10).
-
-```json
-{
-  "nome": "Meu servidor",
-  "cargos": [
-    {
-      "nome": "Moderador",
-      "cor": "#E74C3C",
-      "separado": true,
-      "poder": "moderador"
-    },
-    {
-      "nome": "VIP",
-      "cor": "#F1C40F",
-      "separado": true
-    }
-  ],
-  "categorias": [
-    {
-      "nome": "📌 Início",
-      "canais": [
-        {
-          "nome": "regras",
-          "escrever": [
-            "Moderador"
-          ],
-          "mensagem": "1. Respeite todo mundo."
-        }
-      ]
-    },
-    {
-      "nome": "⭐ VIP",
-      "ver": [
-        "VIP",
-        "Moderador"
-      ],
-      "canais": [
-        "sala-vip",
-        {
-          "nome": "Call VIP",
-          "tipo": "voz",
-          "limite": 5
-        }
-      ]
-    }
-  ]
-}
-```
-
-- Erro no arquivo? O bot diz a linha ou o canal com problema, e nada é criado.
-- Nas mensagens, `:nome:` vira o emoji do servidor com esse nome, inclusive os do ZIP.
-- Ele só acrescenta. O que já existe com o mesmo nome fica como está, e um cargo antigo não ganha poder.
-- `"poder": "moderador"` dá expulsar, castigar e apagar mensagens. Administrador não entra por arquivo, para um modelo de outra pessoa nunca fazer isso.
 
 ### Arquivar canais: `/canal`
 
@@ -483,52 +384,6 @@ Abra `/boas-vindas`. No painel você escolhe os canais, escreve os textos e vê 
 
 O bot não dá boas-vindas a quem caiu na quarentena, não se despede de quem foi punido e fica quieto durante uma invasão.
 
-### Arrumar um servidor antigo: `/servidor analisar`
-
-O bot procura permissões erradas e mostra o que achou. **Nada muda antes de você tocar num botão.**
-
-- **Corrige sem perguntar:** o que é perigoso em @everyone, no servidor e nos canais.
-- **Pergunta quando tem dúvida.** Ele marca quem usou o comando, com todas as dúvidas de uma vez, num canal que os membros não veem. São estas:
-  - canal com nome de equipe ou de registro que todos veem
-  - canal aberto dentro de uma categoria fechada
-  - regras, avisos ou boas-vindas em que todos escrevem
-  - cargo com poder demais, principalmente o que quase todo mundo tem
-  - apps externos liberados para todos
-  - canal que parece +18 sem a marca de idade
-- **Responder:** escolha a dúvida e a resposta nos menus, depois **Aplicar**. O que você deixar como está não é perguntado de novo. Só quem pediu, ou o dono, responde.
-- **Configurar automaticamente:** o bot decide o que você não respondeu. Ele nunca abre canal fechado, nunca dá poder a um cargo e nunca apaga nada. No que ainda tiver dúvida, não mexe e avisa.
-- **Voltar:** botão **Voltar ao que era** no resultado, ou `/servidor voltar` depois, onde você escolhe qual mudança desfazer. O que alguém mudou nesse meio-tempo fica como está.
-
-### Quem vê cada canal: `/canal acesso`
-
-Escolha canais ou categorias inteiras e diga:
-
-- **Quem vê:** só os cargos escolhidos, todos, ou todos menos os cargos escolhidos.
-- **Quem escreve e fala:** todos que veem, só os cargos escolhidos, ou só administradores.
-
-Canal trancado precisa de `/destrancar` antes. Categoria inclui os canais que estão nela. A tela mostra quem vê agora e avisa se um canal fechado vai ficar aberto. Administradores e os bots que já usavam o canal continuam vendo. Também tem botão de voltar.
-
-### Reduzir os canais: `/servidor enxugar`
-
-Olha cada canal, compara com a versão light do seu estilo e sugere o que tirar. **Nada muda antes de Aplicar.**
-
-- **Em cada canal, você vê:** para que serve, a última vez que uma pessoa escreveu (ou entrou na call), o que para no bot se ele sair e a sugestão.
-- **Você escolhe:** **Manter**, **Guardar no arquivo** ou **Apagar**. **Anterior** volta uma pergunta. **Sugestões no resto** responde o que falta.
-- **As funções não quebram:** boas-vindas, parabéns e níveis passam para o canal geral, e os registros separados passam para o registro geral. O que precisa de canal próprio, como sugestões, destaques e ranking automático, é desligado, e a tela avisa antes.
-- **A sugestão é manter** o que foi usado nos últimos 14 dias, o que outro bot usa, contadores e o que o bot não consegue ler.
-- **Voltar:** o que foi para o arquivo volta com `/servidor voltar`, já religado. Apagar pede confirmação escrita e não tem volta.
-
-### Limpar: `/servidor limpar`
-
-Tira um modelo montado antes, ou os canais de um servidor já feito.
-
-- **O que sai:** só o que o bot montou, canais que você escolher, ou o servidor inteiro.
-- **Guardar no arquivo** (padrão): as mensagens ficam, só administradores veem, e tudo volta com `/servidor voltar`.
-- **Apagar de vez:** as mensagens se perdem para sempre, e nem o backup traz. Pede para escrever uma confirmação. O servidor inteiro, só o dono apaga.
-- **Cargos:** ficam, a menos que você mude o botão. Cargo da equipe com gente nunca sai. Cargo apagado não volta com `/servidor voltar`.
-- **Nunca saem:** registros, denúncias, verificação, quarentena, canais que o Discord exige e o canal onde você usou o comando.
-- Antes de começar, o bot guarda um backup. Se o backup falhar, ele não mexe em nada.
-
 ### Servidor completo: `/montar-servidor criar`
 
 Mostra uma prévia e, depois de confirmar, cria tudo e já liga cada parte do bot no canal certo. Dá para rodar num servidor novo ou num que já existe: o que você já configurou não muda, e rodar de novo não repete nada.
@@ -543,20 +398,9 @@ Mostra uma prévia e, depois de confirmar, cria tudo e já liga cada parte do bo
 | Registros | Moderador, Administrador (ninguém escreve) | um canal para cada tipo de registro |
 
 - **Estilos:** Interação, Comunidade, Jogos, Estudos e Criador de conteúdo. Menos o Comunidade, todos ganham uma categoria própria.
-- **Versão light:** todo estilo tem uma. Toque em **Versão: completa** na prévia, ou use `/montar-servidor criar versao:light`. Fica só o necessário:
-
-  | Estilo | Canais | Além do básico |
-  |---|---|---|
-  | Comunidade | 7 | — |
-  | Criador de conteúdo | 7 | vídeos e lives no lugar de avisos |
-  | Jogos | 9 | procurando time e sala Squad |
-  | Estudos | 10 | dúvidas, materiais e sala de foco |
-  | Interação | 10 | cargos, chamar gente e sala de jogos |
-
-  O básico: regras, avisos, geral, uma call, conversa da equipe, denúncias e um registro só. São 3 cargos (Administrador, Moderador e Membro), e o Interação ganha 3 tags. As boas-vindas saem no geral. Cargos de nível, aniversários, sugestões, destaques e atendimento ficam para depois.
 - **Estilo Interação** (conversa, call e jogos entre adultos):
   - **Canais:** `chamar-gente`, `apresente-se` e `jogos`. Um canal só para todos os jogos: um por jogo ficaria vazio.
-  - **Calls:** Só ouvindo, Papo a 4, Jogos 1 (5 pessoas), Jogos 2 (10), Festa (16) e ➕ Criar sala, que abre uma sala para quem entra.
+  - **Calls:** Só ouvindo, Papo a 4, Jogos 1 (5 pessoas), Jogos 2 (10) e Festa (16).
   - **Cargos a mais:** Gerente (canais e punições, sem mexer em cargos nem no servidor), Moderador de Call (só voz e castigo) e Anfitrião (puxa conversa, não pune).
   - **13 tags** para cada um escolher em `cargos`, usadas pelo [`/chamar`](#chamar-gente-chamar).
   - A verificação +18 já vem marcada na prévia. Dá para desmarcar.
@@ -568,34 +412,13 @@ Mostra uma prévia e, depois de confirmar, cria tudo e já liga cada parte do bo
   - **Organizar os outros** sugere uma categoria para os canais que sobraram. Os que já estão numa categoria sua ficam onde estão. Ao mudar de categoria, as permissões não mudam; só fecham se você mandar um canal aberto para a área da equipe.
   - Suas respostas ficam guardadas para a próxima vez.
 - **Canais antigos sem função:** ficam, ou vão para o arquivo com o histórico. Nada é apagado.
-- **Desfazer:** `/servidor limpar` tira o que o bot criou. Um backup da estrutura é guardado antes.
+- **Desfazer:** `/estrutura` > **Desfazer última** tira os canais e cargos criados. Um backup da estrutura é guardado antes.
 - **Se o Discord limitar o bot:** o Discord controla o ritmo de criação de canais e cargos, e diz na hora quanto esperar. Pausas de até 90 segundos o bot espera sozinho. Se a pausa for maior (nos cargos, pode passar de um dia), ele:
   1. cria tudo o que ainda dá, e guarda o que falta;
   2. avisa **Trabalho limitado pelo Discord**, com a hora em que libera, para quem usou o comando e no canal `comandos-admin` (sem ele, no de alertas, no de registros ou no privado de quem começou);
   3. quando libera, avisa no mesmo lugar, com o botão **Continuar a montagem**, e repete uma vez no dia seguinte.
 
   Qualquer administrador pode seguir com `/montar-servidor continuar`, a menos que `/config` esteja só para o dono. Nada se repete. Se o bot for desligado no meio, funciona igual. `/montar-servidor desistir` esquece o que faltou. Enquanto faltar um cargo da equipe, os canais que dependem dele não são criados, para nenhum nascer aberto.
-
-### Servidor só de casal: `/casal`
-
-Para um servidor de duas pessoas, sem equipe, regras nem registros. `/casal montar` mostra a prévia, pergunta quem são os dois e cria tudo. Os canais ficam visíveis só para vocês.
-
-| Modelo | Para quem | Canais | Cargos de "como estou" |
-|---|---|---|---|
-| **Longe, mas junto** | Namoro à distância, com horários que não batem | conversa, quando-der, como-estou, contagem, planos-da-viagem, filmes-e-séries, música, 🔊 Call, 🔊 Cinema, 🔊 Dormindo | Livre agora, Ocupado, Dormindo |
-| **Player 2** | Casal que joga quase toda noite | papo, prints, hoje-à-noite, pra-zerar, música, 🔊 Jogando juntos, 🔊 Cada um no seu, 🔊 Sessão pipoca | Topo competitivo, Jogo calmo, Só companhia |
-| **Nossa Casa** | Casal que mora junto e divide a rotina | conversa, mercado, tarefas, contas, planos, cofrinho, música, 🔊 Sala de casa | Em foco, Na rua |
-| **Nosso Cantinho** | Namoro recente: carinho sem cobrança | conversa, combinados, nossas-datas, fotos, cartinhas, potinho, música, 🔊 Só nós, 🔊 Sessão | — |
-| **Só o Essencial** | Juntos há anos, sem paciência para canal demais | conversa, não-esquecer, guardados, música, 🔊 Juntos | — |
-| **Foco a Dois** | Casal que estuda, trabalha e tem metas | conversa, agenda, cofrinho, como-estou, conquistas, música, 🔊 Estudo calado, 🔊 Pausa e papo, canto de cada um | Em foco, Em silêncio |
-
-- **Cargos:** um para cada, com o nome da pessoa, cor própria e os mesmos poderes. Os de "como estou" cada um liga num botão, e somem sozinhos.
-- **Painéis:** listas (mercado, filmes, músicas), nossas datas, como estou, pergunta da semana, potinho de momentos e cofrinho. `/casal painel` publica qualquer um em outro canal.
-- **Pergunta da semana:** domingo à noite. Ninguém vê a resposta do outro até os dois responderem.
-- **Avisos:** só na véspera de uma data. O bot não compara os dois nem diz que alguém sumiu.
-- **Música:** este bot não toca música. Quando um bot de música entra, ele ganha acesso só ao canal **música** e às calls. `/casal musica` confere. Não dê Administrador a ele: assim ele leria tudo.
-- **Falta alguém?** Monte com uma pessoa e use `/casal pessoas` quando a outra entrar.
-- Quem criou o servidor vê todos os canais, inclusive o canto do outro. Quem hospeda o bot tem acesso ao banco, onde ficam as listas e as respostas.
 
 ### Registros
 
@@ -647,7 +470,6 @@ Cada pessoa escolhe suas tags: um jogo, call ou chat. Ninguém consegue marcar a
 
 **Ligar:** o estilo Interação do `/montar-servidor` já deixa pronto. Em outro servidor: `/chamadas criar` para cada tag e `/chamadas painel` no canal. Para tirar os comandos, `/modulos` > **Chamadas**.
 
-- **Escolher as tags:** botão **Minhas tags** ou `/minhas-tags`.
 - **Quem chama** toca em **Chamar gente** ou usa `/chamar`. Para call e jogo, precisa estar numa call que todos vejam. A mensagem tem até 100 letras, sem link e sem marcação.
 - **Quem recebe** toca em **Tô indo**, **Entrar na call**, **Parar de receber** ou **Denunciar**. A chamada fecha quando lota, quando quem chamou encerra ou depois de 1 hora.
 - **Limites:** 30 minutos entre as chamadas de cada pessoa, 20 minutos entre as marcações de cada tag, 5 por dia, e só quem está há 24 horas no servidor. Anfitriões e a equipe esperam 10 minutos e não têm limite por dia.
@@ -656,77 +478,14 @@ Cada pessoa escolhe suas tags: um jogo, call ou chat. Ninguém consegue marcar a
 
 O bot marca melhor com a permissão **Mencionar todos**, que já vem no convite. Sem ela, ele abre a tag só durante o envio e fecha em seguida.
 
-### Salas temporárias: `/sala`
-
-Quem entra na call **➕ Criar sala** ganha uma sala própria, que some quando esvazia. Os estilos Interação e Jogos do `/montar-servidor` já criam essa call. Em outro servidor, use `/sala configurar`.
-
-- **Quem manda** muda nome e limite, tranca, libera e tira pessoas, pelos botões no chat da sala ou por `/sala ajustar`. A equipe também pode.
-- **Se quem manda sair,** a sala passa para outra pessoa da call.
-- **Acesso:** a sala copia as permissões da call que a criou. Quem não vê uma não vê a outra.
-- **Bot de música:** se a sala estiver trancada, libere o bot em **Liberar alguém**. Se ela lotar, o bot só entra se tiver **Mover membros**.
-- **Nome:** o Discord só deixa mudar 2 vezes a cada 10 minutos.
-
-### Lembrete e ranking de bump: `/bumps`
-
-Funciona com o `/bump` do DISBOARD, que precisa estar no servidor. O bot percebe o bump confirmado, conta para quem usou e avisa 2 horas depois. Ele não pode dar o bump sozinho: o Discord não deixa um bot usar o comando de outro.
-
-- **`/bumps configurar`:** canal, cargo, pessoas marcadas, horário de silêncio e o botão **Testar o aviso**. Sem canal escolhido, o aviso sai onde foi o último bump.
-- **`/bumps ranking`:** 7 dias, 30 dias ou desde o começo, em imagem ou texto.
-- **`/bumps avisar-me`:** cada um liga ou desliga o próprio aviso.
-- **`/bumps importar`:** soma os bumps antigos de um canal (até 5000 mensagens). Rodar de novo não conta em dobro.
-- **Acesso:** o DISBOARD e quem dá bump precisam ver o canal.
-
-### Eventos: `/evento`
-
-A equipe e os anfitriões marcam com `/evento criar`. Cada um toca em **Vou**, **Talvez** ou **Não vou**. Quem marcou **Vou** é avisado 15 minutos antes, na hora e se for cancelado.
-
-### Sorteios: `/sorteio`
-
-A equipe cria com `/sorteio criar`: prêmio, prazo, número de ganhadores e, se quiser, um cargo obrigatório. No fim, o bot confere se quem saiu ainda está no servidor e pode ganhar. `/sorteio refazer` tira outra pessoa, sem repetir.
-
-### Radar de ataques: `/ataques`
-
-Reconhece 25 ataques, diz com qual aquilo se parece e por quê. `/ataques ver` mostra a lista, com como cada um funciona, os sinais procurados e o que fazer.
-
-- **Soma sinais.** Um fraco sozinho não basta. Na suspeita, avisa. No provável, age, se a equipe deixou. Quem alerta os outros sobre um golpe não é punido pelo radar.
-- **Já começa agindo em:** falsa verificação (ClickFix), QR Code falso, falso Nitro, arquivo com vírus, token ou webhook publicado e webhook com golpe. O resto só avisa. Administradores mudam cada um em `/ataques ver`.
-- **Conta da equipe invadida:** junta o que a conta fez em 15 minutos (trouxe bot, criou webhook, baixou a segurança, postou golpe). Só o dono pode deixar o bot agir sozinho, e só ele devolve os cargos.
-- **Liga os pontos:** dois ataques diferentes juntos viram **Ataque coordenado**. Três contas com golpe em 1 hora viram **Onda de contas invadidas**.
-- **Aprende com a equipe:** **Falso alarme** desfaz a punição e ignora aquele texto. **Apagar e silenciar** ou **Banir** faz reconhecer o mesmo golpe em outra conta.
-- **Regras suas:** `/ataques regra-criar` define trechos e o que fazer: avisar, apagar, silenciar, quarentena, expulsar ou banir. A equipe não é afetada. Teste antes com `/ataques testar`.
-- **Limites:** são regras, não inteligência artificial. Não lê texto dentro de imagem, não abre arquivo e não vê mensagem privada entre membros. Os canais e cargos isentos do anti-spam também valem aqui, menos para token e webhook publicados.
-
 ### Comunidade
 
 - **`/anuncio criar`:** mostra a prévia antes de publicar. Com `quando`, agenda: `2h`, `às 18h`, `amanhã 9h`, `25/12 18:00`. Sem o "às", `9h` quer dizer daqui a 9 horas.
 - **`/sugestao`:** escolha o canal em `/config` > **Comunidade**. Os membros votam, e a equipe responde pelo botão.
 - **`/destaques configurar`:** mensagens com muitas reações vão para um mural. Canais privados ficam de fora.
 - **`/lembrete criar`:** avisa no privado ou no canal, uma vez, todo dia ou toda semana.
-- **`/resposta-automatica`** responde sozinha a palavras (`editar` muda uma sem apagar), e **`/fixar-aviso`** mantém um aviso no fim do canal.
+- **`/resposta-automatica`** responde sozinha a palavras, e **`/fixar-aviso`** mantém um aviso no fim do canal.
 - **`/aviso-impulso`** agradece quem impulsiona o servidor.
-
-### Automações: quando algo acontecer, o bot faz
-
-`/automacao criar` abre um painel com menus. Você escolhe **quando** (entrar, sair, mensagem, reação, ganhar ou perder cargo, entrar ou sair de call, um horário), **onde** ou **para quem**, e até 5 coisas que o bot **faz**: mandar mensagem em um canal ou no privado, responder, reagir, abrir tópico, apagar a mensagem, dar ou tirar cargo, avisar a equipe. A opção `pronta` começa de um exemplo.
-
-- Ela só funciona depois do botão **Ligar**. `/automacao lista` mostra quantas vezes cada uma rodou e o que está errado.
-- Nos textos, `{pessoa}` marca, `{nome}` só escreve o nome, e também há `{servidor}` e `{canal}`. Nenhuma automação marca @everyone.
-- Só dá cargos sem poder: os que mexem no servidor, têm permissão de moderação ou são da verificação são recusados.
-- Não roda para bots, para quem está em quarentena nem durante o modo pânico. Mensagem da equipe nunca é apagada.
-- Um cargo que uma automação deu ou tirou não dispara outra, para duas regras não brigarem para sempre.
-- Com a mesma pessoa, ela espera 1 minuto para repetir. Muda no botão **Nome e espera**.
-- Limites: 30 automações por servidor, 30 execuções por minuto em cada uma e 10 mensagens privadas por minuto. O que passar disso é pulado.
-- Mudar o começo de uma automação ligada a pausa. Rascunho parado some em 1 dia.
-
-### Formulários com respostas para a equipe
-
-Serve para inscrição na equipe, parceria, sugestão de evento. `/formulario criar` abre o painel: adicione até 5 perguntas (limite do Discord), escolha o canal **da equipe** que recebe as respostas e publique o botão.
-
-- Cada resposta chega com **Aprovar** e **Recusar**. A pessoa é avisada no privado, com o motivo se houver.
-- Se escolher um cargo para quem for aprovado, só aprova quem poderia dar esse cargo com `/cargo dar`. Ninguém aprova a própria resposta, a não ser o dono.
-- Uma resposta por vez. Depois de uma recusa, a pessoa espera 7 dias (muda em `/config` > **Formulários**).
-- O canal das respostas não pode ser visível a todos os membros. Perguntas sobre senha, token, cartão e CPF são recusadas.
-- O bot apaga as respostas decididas do banco depois de 180 dias. As mensagens no canal da equipe ficam até alguém apagar.
 
 ## 11. Estatísticas, rankings e cargos por atividade
 
@@ -806,13 +565,7 @@ No `/config` > **Estatísticas**, escolha o **Canal do ranking automático**. El
 
 ### Privacidade e limpeza
 
-Qualquer pessoa pode usar `/privacidade` para sair das estatísticas, **baixar** uma cópia do que o bot guarda sobre ela ou **apagar** tudo de uma vez. Vale para este servidor e funciona mesmo com as estatísticas desligadas.
-
-- **Some:** números, aniversário, respostas e cargos da triagem, cartão de perfil, lembretes, votos, nome no ranking de bump, presença em eventos e sorteios passados, respostas de formulários e conversas encerradas com a equipe. As sugestões ficam, sem o nome.
-- **Fica:** punições, notas, denúncias, quarentena, registros de segurança e a conversa ainda aberta com a equipe. As mensagens no Discord e a cópia do `/arquivo`, que é do dono, também não saem por ali.
-- **Cópias do banco:** se você guarda cópias da pasta `dados`, elas ainda têm o que foi apagado depois.
-
-O dono apaga todos os números com `/estatisticas zerar`, e `/estatisticas exportar` baixa uma planilha.
+Qualquer pessoa pode usar `/privacidade` para sair. Os números dela são apagados. O dono apaga tudo com `/estatisticas zerar`, e `/estatisticas exportar` baixa uma planilha.
 
 ### Limpeza automática dos arquivos
 
@@ -914,20 +667,16 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 | `/config` | Painel com todas as opções do bot | — | administradores |
 | `/instalar` | Cria os canais da staff e liga as proteções recomendadas | — | administradores |
 | `/ajuda` | Mostra os comandos por assunto, prontos para tocar | — | todos |
-| `/privacidade` | Mostra o que o bot guarda sobre você e deixa baixar ou apagar | — | todos |
 | `/modulos` | Liga, desliga e esconde partes do bot | — | administradores |
 
 ### Verificação +18
 
 | Comando | O que faz | Opções | Quem usa |
 |---|---|---|---|
-| `/verificacao configurar` | Administradores: prepara a verificação +18 | `prazo` (opcional), `acao` (opcional), `acesso_limitado` (opcional) | administradores |
-| `/verificacao status` | Mostra a situação e quem foi aprovado à mão | — | staff |
-| `/verificacao aprovar` | Administradores: aprova alguém que não consegue entrar na call | `pessoa`, `motivo` | administradores |
-| `/verificacao bots` | Administradores: confere e libera os outros bots, como os de música | — | administradores |
-| `/verificacao reverificar` | Tira a verificação de alguém, que terá de refazê-la | `membro` | staff |
-| `/verificacao canal-livre` | Administradores: libera ou fecha um canal para quem tem Acesso limitado | `canal`, `liberar` | administradores |
-| `/verificacao remover` | Administradores: apaga a verificação e restaura as permissões | `manter_cargos` (opcional) | administradores |
+| `/configurar` | Analisa o servidor e prepara a verificação +18 | `prazo` (opcional), `acao` (opcional), `acesso_limitado` (opcional) | administradores |
+| `/canal-livre` | Libera ou fecha um canal para quem tem Acesso limitado | `canal`, `liberar` | administradores |
+| `/reverificar` | Tira a verificação de um membro, que terá de refazê-la | `membro` | administradores |
+| `/remover-verificacao` | Apaga a verificação e restaura as permissões | `manter_cargos` (opcional) | administradores |
 | `/recepcao ligar` | Toca um áudio pronto na call de verificação | `audio` (opcional), `triagem` (opcional) | administradores |
 | `/recepcao audio` | Envia o áudio do servidor | `arquivo`, `triagem_aos` (opcional), `triagem` (opcional) | administradores |
 | `/recepcao ver` | Mostra a situação e o áudio em uso | | administradores |
@@ -936,6 +685,7 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 | `/recepcao liberar` | Deixa refazer a triagem quem errou a idade | `pessoa` | administradores |
 | `/triagem` | Responde ou muda a sua triagem | | todos |
 | `/painel-simples` | Mensagem com dois botões de cargo (autodeclaração) | `cargo_x`, `cargo_y`, `texto` (opcional) | administradores |
+| `/status` | Mostra a situação da verificação | — | administradores |
 
 ### Anti-spam
 
@@ -961,7 +711,7 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 | Comando | O que faz | Opções | Quem usa |
 |---|---|---|---|
 | `/punir avisar` | Dá um aviso | `usuario`, `motivo` | staff |
-| `/punir silenciar` | Impede de falar. Sem duração, vale até alguém perdoar | `usuario`, `motivo`, `duracao` (opcional) | staff |
+| `/punir silenciar` | Impede de falar por um tempo | `usuario`, `motivo`, `duracao` (opcional) | staff |
 | `/punir expulsar` | Expulsa; a pessoa pode voltar | `usuario`, `motivo`, `convite` (opcional) | staff |
 | `/punir banir` | Bane, mesmo quem já saiu | `usuario`, `motivo`, `duracao` (opcional), `apagar` (opcional) | staff |
 | `/punir softban` | Expulsa e apaga as mensagens das últimas 24 h | `usuario`, `motivo`, `convite` (opcional) | staff |
@@ -970,6 +720,7 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 | `/perdoar banimento` | Desbane pelo ID | `id`, `motivo` | staff |
 | `/perdoar silenciamento` | Deixa a pessoa falar de novo | `usuario`, `motivo` | staff |
 | `/perdoar quarentena` | Tira da quarentena e devolve os cargos | `usuario`, `motivo` | staff |
+| `/perdoar caso` | Anula um caso, que deixa de contar | `numero`, `motivo` | staff |
 | `/historico` | Casos e notas de uma pessoa | `usuario` | staff |
 | `/caso ver` | Mostra um caso | `numero` | staff |
 | `/caso editar` | Corrige o motivo | `numero`, `motivo` | staff |
@@ -980,16 +731,14 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 | `/limpar canal` | Apaga as últimas mensagens de um canal ou de vários, com filtros | `quantidade`, `usuario` (opcional), `texto` (opcional), `so_bots` (opcional), `so_anexos` (opcional), `so_links` (opcional), `periodo` (opcional), `incluir_fixadas` (opcional), `canal` (opcional), `canal2` a `canal5` (opcional) | staff |
 | `/limpar usuario` | Apaga as últimas mensagens de uma pessoa, em todos os canais ou só em alguns | `usuario`, `quantidade` (opcional), `periodo` (opcional), `canal` (opcional), `canal2` a `canal5` (opcional) | staff |
 | `/limpar painel` | Escolha até 25 canais, pessoas e filtros, e veja quantas são antes de apagar | — | staff |
-| `/trancar canal` | Deixa um canal só para leitura | `motivo`, `canal` (opcional), `duracao` (opcional) | staff |
-| `/trancar categoria` | Deixa uma categoria inteira só para leitura | `categoria`, `motivo`, `duracao` (opcional) | staff |
-| `/trancar servidor` | Deixa o servidor inteiro só para leitura | `motivo`, `duracao` (opcional) | staff |
-| `/trancar lista` | Mostra os canais trancados, por quem e até quando | — | staff |
-| `/destrancar canal` | Reabre um canal, com as permissões de antes | `motivo` (opcional), `canal` (opcional) | staff |
-| `/destrancar categoria` | Reabre os canais de uma categoria | `categoria`, `motivo` (opcional) | staff |
-| `/destrancar servidor` | Reabre o servidor inteiro | `motivo` (opcional) | staff |
+| `/trancar canal` | Um canal | `motivo`, `canal` (opcional) | staff |
+| `/trancar categoria` | Todos os canais de uma categoria | `categoria`, `motivo` | staff |
+| `/trancar servidor` | O servidor inteiro | `motivo` | staff |
+| `/destrancar canal` | Um canal | `motivo` (opcional), `canal` (opcional) | staff |
+| `/destrancar categoria` | Todos os canais de uma categoria | `categoria`, `motivo` (opcional) | staff |
+| `/destrancar servidor` | O servidor inteiro | `motivo` (opcional) | staff |
 | `/cargo dar` | Dá um cargo | `usuario`, `cargo`, `duracao` (opcional), `motivo` (opcional) | staff |
 | `/cargo tirar` | Tira um cargo | `usuario`, `cargo`, `motivo` (opcional) | staff |
-| `/cargo varios` | Dá ou tira um cargo de várias pessoas, com prévia | `cargo`, `acao`, `com_cargo` (opcional), `todos` (opcional) | staff |
 | `/cargo temporarios` | Mostra os cargos com prazo | — | staff |
 | `/lento` | Liga, muda ou desliga o modo lento de um canal | `tempo`, `canal` (opcional) | staff |
 | `/voz mover` | Leva uma pessoa para outra sala | `usuario`, `para`, `motivo` (opcional) | staff |
@@ -1002,7 +751,6 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 | `/apelido corrigir` | Troca letras enfeitadas por letras comuns | `usuario` | staff |
 | `/apelido corrigir-todos` | Acha os nomes difíceis de ler e corrige, com confirmação | — | staff |
 | `/banidos` | Lista os banidos, com busca e botão para desbanir | `buscar` (opcional) | staff |
-| `/punidos` | Quem está silenciado, em quarentena ou banido com prazo agora | — | staff |
 | `/equipe resumo` | Ações por moderador em um período | `periodo` (opcional), `moderador` (opcional) | staff |
 | Botão direito > Apps > **Punir** | Avisa, silencia, expulsa, bane ou isola a pessoa | motivo e duração | staff |
 | Botão direito > Apps > **Ver histórico** | Casos e notas da pessoa | — | staff |
@@ -1028,16 +776,8 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 | `/lembrete apagar` | Apaga um lembrete seu | `numero` | todos |
 | `/aviso-impulso` | Agradece quem impulsiona o servidor | `canal` (opcional), `texto` (opcional), `desligar` (opcional) | administradores |
 | `/resposta-automatica criar` | Cria uma resposta | `quando`, `responder`, `modo` (opcional), `canal` (opcional) | administradores |
-| `/resposta-automatica editar` | Muda uma resposta. O que ficar vazio não muda | `numero`, `quando` (opcional), `responder` (opcional), `modo` (opcional), `canal` (opcional), `todos_os_canais` (opcional) | administradores |
 | `/resposta-automatica lista` | Mostra as respostas | — | administradores |
 | `/resposta-automatica apagar` | Apaga uma resposta | `numero` | administradores |
-| `/automacao criar` | Abre o painel para montar uma automação | `pronta` (opcional), `nome` (opcional) | administradores |
-| `/automacao lista` | Mostra as automações e se estão funcionando | — | administradores |
-| `/automacao editar` | Muda, pausa, liga ou apaga uma automação | `numero` | administradores |
-| `/formulario criar` | Cria um formulário e abre o painel dele | `nome` | administradores |
-| `/formulario editar` | Muda, publica, fecha ou apaga um formulário | `numero` | administradores |
-| `/formulario lista` | Mostra os formulários | — | administradores |
-| `/formulario respostas` | Mostra quem respondeu | `numero`, `situacao` (opcional), `pessoa` (opcional) | administradores |
 | `/fixar-aviso criar` | Cria ou troca o aviso | `texto`, `titulo` (opcional), `canal` (opcional) | administradores |
 | `/fixar-aviso remover` | Tira o aviso | `canal` (opcional) | administradores |
 | `/fixar-aviso lista` | Mostra os avisos fixos | — | administradores |
@@ -1046,40 +786,13 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 
 | Comando | O que faz | Opções | Quem usa |
 |---|---|---|---|
-| `/chamar` | Chama gente para jogar, conversar ou entrar na call em que você está | `tag`, `mensagem` (opcional), `vagas` (opcional) | todos |
-| `/minhas-tags` | Escolhe para o que você quer ser chamado | — | todos |
+| `/chamar` | Chama gente para jogar, entrar na call ou conversar | `tag`, `mensagem` (opcional), `vagas` (opcional) | todos |
 | `/chamadas ver` | Mostra as tags e os limites | — | equipe |
-| `/chamadas criar` | Administradores: cria uma tag nova, como a de um jogo | `nome`, `tipo`, `vagas` (opcional) | administradores |
-| `/chamadas adicionar` | Administradores: usa um cargo que já existe como tag | `cargo`, `tipo`, `vagas` (opcional) | administradores |
-| `/chamadas remover` | Administradores: deixa de usar um cargo como tag | `cargo` | administradores |
-| `/chamadas painel` | Administradores: publica os botões Chamar gente e Minhas tags | `canal` (opcional) | administradores |
+| `/chamadas criar` | Cria uma tag nova, como a de um jogo | `nome`, `tipo`, `vagas` (opcional) | administradores |
+| `/chamadas adicionar` | Usa um cargo que já existe como tag | `cargo`, `tipo`, `vagas` (opcional) | administradores |
+| `/chamadas remover` | Deixa de usar um cargo como tag | `cargo` | administradores |
+| `/chamadas painel` | Publica os botões Chamar gente e Minhas tags | `canal` (opcional) | administradores |
 | `/chamadas bloquear` | Tira o `/chamar` de quem abusa | `pessoa`, `dias` | equipe |
-
-### Salas temporárias
-
-| Comando | O que faz | Opções | Quem usa |
-|---|---|---|---|
-| `/sala ajustar` | Muda nome, limite e quem entra na sua sala | — | todos |
-| `/sala configurar` | Administradores: escolhe ou cria a call que abre salas | `canal` (opcional), `categoria` (opcional), `limite` (opcional) | administradores |
-| `/sala desligar` | Administradores: para de criar salas | — | administradores |
-
-### Eventos e sorteios
-
-| Comando | O que faz | Opções | Quem usa |
-|---|---|---|---|
-| `/evento criar` | Equipe e anfitriões: marca um evento | `titulo`, `quando`, `descricao` (opcional), `local` (opcional), `vagas` (opcional), `duracao` (opcional), `canal` (opcional), `avisar` (opcional) | staff |
-| `/evento lista` | Mostra os próximos eventos | — | todos |
-| `/evento cancelar` | Equipe e anfitriões: cancela e avisa quem ia | `numero` | staff |
-| `/sorteio criar` | Publica um sorteio com botão | `premio`, `duracao`, `ganhadores` (opcional), `cargo` (opcional), `canal` (opcional), `avisar` (opcional) | staff |
-| `/sorteio lista` | Mostra os sorteios | — | staff |
-| `/sorteio sortear-ja` | Sorteia agora, sem esperar o prazo | `numero` | staff |
-| `/sorteio refazer` | Sorteia mais uma pessoa, ou troca quem não apareceu | `numero`, `no_lugar_de` (opcional) | staff |
-| `/sorteio cancelar` | Cancela um sorteio aberto | `numero` | staff |
-| `/bumps ranking` | Mostra quem mais deu bump | `periodo` (opcional) | todos |
-| `/bumps proximo` | Diz quando dá para dar bump de novo | — | todos |
-| `/bumps avisar-me` | Liga ou desliga o aviso para você na hora do bump | — | todos |
-| `/bumps configurar` | Administradores: canal, cargo e pessoas marcadas no lembrete | — | administradores |
-| `/bumps importar` | Administradores: conta os bumps antigos de um canal | `canal` | administradores |
 
 ### Perfil e informações
 
@@ -1114,12 +827,10 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 | Comando | O que faz | Opções | Quem usa |
 |---|---|---|---|
 | `/atendimento abrir` | Inicia uma conversa com alguém | `usuario`, `mensagem` (opcional) | staff |
-| `/falar-com-equipe` | Manda uma mensagem que só a equipe lê | — | todos |
 | `/atendimento fechar` | Fecha uma conversa | `usuario` (opcional) | staff |
 | `/atendimento bloquear` | Impede alguém de mandar mensagens à equipe | `usuario`, `motivo` (opcional), `duracao` (opcional) | staff |
 | `/atendimento desbloquear` | Libera alguém bloqueado | `usuario` | staff |
 | `/atendimento lista` | Conversas abertas e pessoas bloqueadas | — | staff |
-| `/atendimento painel` | Administradores: publica aqui o botão Falar com a equipe | — | administradores |
 | `/atendimento transcricao` | Baixa a conversa inteira | `usuario` (opcional), `formato` (opcional) | staff |
 | `/atendimento ligar-apelacao` | Dono: usa outro servidor seu para receber apelações | `servidor`, `convite` (opcional) | só o dono |
 | `/atendimento desligar-apelacao` | Dono: desfaz a ligação com o servidor de apelação | — | só o dono |
@@ -1140,31 +851,13 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 
 | Comando | O que faz | Opções | Quem usa |
 |---|---|---|---|
-| `/montar-servidor criar` | Cria o servidor: canais, cargos, registros e tudo do bot já ligado | `versao` (opcional) | administradores |
+| `/montar-servidor criar` | Cria o servidor completo: canais, cargos, registros e tudo do bot já ligado | — | administradores |
 | `/montar-servidor continuar` | Termina uma montagem que o Discord limitou no meio | — | administradores |
 | `/montar-servidor desistir` | Esquece o que faltou montar | — | administradores |
-| `/casal montar` | Mostra os modelos e monta o servidor do casal | `modelo` (opcional) | administradores |
-| `/casal pessoas` | Diz quem são os dois e dá o cargo de cada um | `uma`, `outra` | administradores |
-| `/casal musica` | Confere e libera os bots de música nas calls de vocês | — | administradores |
-| `/casal painel` | Publica um painel neste canal | `qual` | administradores |
-| `/emoji enviar` | Dono: cria emojis a partir de ZIPs ou imagens, com os nomes limpos | `arquivo`, `arquivo2` (opcional), `arquivo3` (opcional), `arquivo4` (opcional), `arquivo5` (opcional) | dono |
-| `/emoji apagar` | Dono: escolhe vários emojis e apaga de uma vez | `filtro` (opcional) | dono |
-| `/emoji trocar` | Dono: põe outra imagem no lugar, com o mesmo nome | `emoji`, `imagem` | dono |
-| `/emoji renomear` | Dono: muda o nome de um emoji | `emoji`, `nome` | dono |
-| `/emoji lista` | Dono: mostra os emojis e quantas vagas sobram | — | dono |
-| `/emoji baixar` | Dono: junta todos os emojis num ZIP | — | dono |
-| `/meu-modelo exemplo` | Baixa um ZIP de exemplo, com as instruções | — | administradores |
-| `/meu-modelo enviar` | Guarda o seu modelo e mostra a prévia | `arquivo` | administradores |
-| `/meu-modelo usar` | Abre um modelo guardado para criar aqui ou apagar | — | administradores |
-| `/modelos` | Cria só canais básicos por tema. Para tudo já ligado, use /montar-servidor | — | administradores |
-| `/canal acesso` | Escolhe quais cargos veem e escrevem num canal ou categoria | `canal` (opcional) | administradores |
+| `/modelos` | Monta o servidor a partir de um modelo pronto | — | administradores |
 | `/canal arquivar` | Guarda canais numa categoria que só administradores veem | `canal` (opcional), `motivo` (opcional) | administradores |
 | `/canal desarquivar` | Devolve canais ao lugar e às permissões de antes | `canal` (opcional) | administradores |
 | `/canal arquivados` | Lista os canais arquivados | — | administradores |
-| `/servidor analisar` | Acha permissões erradas, corrige e pergunta o que tiver dúvida | — | administradores |
-| `/servidor voltar` | Desfaz uma correção, mudança de acesso ou limpeza. Você escolhe qual | — | administradores |
-| `/servidor enxugar` | Mostra o que dá para tirar e pergunta canal por canal, sem quebrar o bot | — | administradores |
-| `/servidor limpar` | Tira um modelo montado antes, ou os canais de um servidor já feito | — | administradores |
 | `/servidor manutencao` | Esconde os canais e mostra só um aviso | `mensagem` (opcional), `conversa` (opcional), `duracao` (opcional) | administradores |
 | `/servidor arquivar` | Encerra o servidor: esconde tudo e deixa um aviso | `mensagem` (opcional), `conversa` (opcional) | administradores |
 | `/servidor reabrir` | Devolve os canais como estavam | — | administradores |
@@ -1183,7 +876,7 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 | Comando | O que faz | Opções | Quem usa |
 |---|---|---|---|
 | `/decorar` | Põe ou tira emojis, símbolos e letras diferentes dos nomes de canais, categorias e cargos | — | administradores |
-| `/tag` | Encurta um nome para caber na tag do servidor, com letras que valem por duas | `texto`, `limite` (opcional) | todos |
+| `/tag` | Mostra todas as formas de encurtar uma palavra com caracteres que juntam letras | `texto`, `limite` (opcional) | todos |
 
 ### Estatísticas
 
@@ -1193,6 +886,7 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 | `/stats membro` | Mensagens, tempo em call e posição de alguém | `pessoa` (opcional), `periodo` (opcional) | todos |
 | `/stats canal` | Movimento de um canal e quem mais usa | `canal` (opcional), `periodo` (opcional) | todos |
 | `/stats servidor` | Movimento do servidor, horários e membros | `ver` (opcional), `periodo` (opcional) | todos |
+| `/privacidade` | Escolhe se você entra nas estatísticas deste servidor | — | todos |
 | `/contador criar` | Cria um canal contador | `texto`, `cargo` (opcional), `meta` (opcional) | administradores |
 | `/contador lista` | Mostra os contadores e tudo que dá para escrever neles | — | administradores |
 | `/contador remover` | Apaga um contador e o canal dele | `canal` | administradores |
@@ -1242,11 +936,6 @@ Se ele cair, quem não se verificou continua bloqueado, mas ninguém novo conseg
 | Comando | O que faz | Opções | Quem usa |
 |---|---|---|---|
 | `/antinuke` | Proteção contra staff ou conta invadida que destrói o servidor (só o dono) | — | só o dono |
-| `/ataques ver` | Lista os ataques, como funcionam e o que o bot faz em cada um | — | staff |
-| `/ataques testar` | Diz com qual ataque um texto se parece | `texto` | staff |
-| `/ataques historico` | Mostra os últimos ataques e suspeitas | `pessoa` (opcional) | staff |
-| `/ataques regra-criar` | Administradores: define algo prejudicial e o que fazer com quem postar | `nome`, `trechos`, `acao`, `minimo` (opcional) | administradores |
-| `/ataques regra-lista` | Administradores: mostra e apaga as regras da equipe | — | administradores |
 
 ### Arquivo do servidor
 
@@ -1438,27 +1127,6 @@ O **anti-nuke** e o **arquivo** não aparecem aqui de propósito: só o dono mex
 | Silêncio a partir de | 2h | Nesse horário a chamada sai sem marcar. Horas iguais desligam. |
 | Silêncio até | 9h | — |
 
-### Salas temporárias
-
-| Opção | Padrão | Escolhas e dicas |
-|---|---|---|
-| Call que cria salas | vazio | Quem entra nela ganha uma sala própria. |
-| Limite de pessoas ao criar | 0 | 0 é sem limite. Quem manda na sala pode mudar. |
-| Salas abertas ao mesmo tempo | 20 | 1 a 50 |
-
-### Eventos
-
-| Opção | Padrão | Escolhas e dicas |
-|---|---|---|
-| Canal dos eventos | vazio | Vazio publica no canal em que o comando foi usado. |
-| Cargo avisado | vazio | Marcado quando alguém escolhe "avisar". |
-
-### Sorteios
-
-| Opção | Padrão | Escolhas e dicas |
-|---|---|---|
-| Cargo avisado | vazio | Marcado quando alguém escolhe "avisar". |
-
 ### Avisos automáticos
 
 | Opção | Padrão | Escolhas e dicas |
@@ -1522,97 +1190,6 @@ O **anti-nuke** e o **arquivo** não aparecem aqui de propósito: só o dono mex
 | Backups diários guardados | 7 | — |
 | Backups após mudança guardados | 8 | — |
 | Guardar cargos dos membros | ligado | Permite devolver os cargos se eles forem apagados. |
-
-### Formulários
-
-| Opção | Padrão | Escolhas e dicas |
-|---|---|---|
-| Dias para responder de novo | 7 | Depois de uma recusa. Entre 0 e 365. |
-| Dias guardando as respostas | 180 | Só as já decididas. As mensagens no canal da equipe ficam. Entre 7 e 3650. |
-
-## 19. Painel de controle
-
-Uma página no navegador só para quem hospeda o bot. Roda dentro do próprio programa, sem instalar nada, e vem desligada.
-
-| Parte | O que dá para fazer |
-| --- | --- |
-| Início | O que precisa de atenção, com o botão que resolve. CPU, memória, disco, versão e reiniciar |
-| Servidores | Ver, testar, travar, destravar e remover. Em **Convites**, links por uso, prontos para copiar. Em **Anúncios**, avisar todos ou alguns |
-| Cópias | Copiar o banco, baixar, voltar para uma cópia, apagar. Cópia diária. Backup de cada servidor |
-| Problemas | **Testar** tudo, **Registros** (com os de antes de reiniciar), **Quedas** e **Lentidão** |
-| Ajustes | **Atualizar** o bot, **Espaço** em disco, **Opções**, **Token e senha** e **Histórico** |
-
-### Ligar
-
-1. Na máquina do bot, gere uma senha: `openssl rand -base64 24`.
-2. No arquivo `.env`, coloque `PAINEL=1` e a senha em `PAINEL_SENHA=`. Ela precisa de pelo menos 16 caracteres.
-3. Reinicie o bot. No registro aparece o endereço do painel.
-
-### Abrir do seu computador
-
-O painel só atende a própria máquina: ninguém chega nele pela internet. Do seu computador, abra um túnel, deixe a janela aberta e entre em http://localhost:3210:
-
-```
-ssh -L 3210:127.0.0.1:3210 root@IP_DA_VPS
-```
-
-Use a mesma porta dos dois lados. Se mudar `PAINEL_PORTA`, mude as duas.
-
-### Abrir do celular
-
-Precisa de um domínio com HTTPS apontando para a porta 3210. Com o Caddy, o arquivo `/etc/caddy/Caddyfile` fica assim:
-
-```
-painel.seudominio.com {
-    reverse_proxy 127.0.0.1:3210
-}
-```
-
-Coloque `PAINEL_ENDERECO=https://painel.seudominio.com` no `.env` e reinicie. Assim a página de senha fica visível na internet: use uma senha longa. Cinco erros seguidos fecham a entrada por 15 minutos.
-
-### Travar e remover
-
-- **Travar:** o bot fica no servidor, mas não responde a comandos, botões nem mensagens. Anti-nuke, anti-spam e verificação **também param**. Punições e trancas com prazo ainda terminam na hora, e os backups continuam. Sair e adicionar o bot de novo não tira a trava. Ao destravar, os prazos da verificação esperam um dia, para ninguém ser expulso de surpresa.
-- **Remover:** pede o nome do servidor. Pode avisar o dono e bloquear, para o bot sair sozinho se for adicionado de novo.
-- **Restaurar um backup** continua no Discord, com `/backup restaurar`, porque lá dá para ver a prévia.
-
-### Atualizar pelo painel
-
-Em **Ajustes > Atualizar**, ele mostra o que mudou no GitHub e troca a versão sem terminal:
-
-1. Baixa e testa a versão nova ao lado, sem mexer no bot que está rodando. Se ela não abrir, nada muda.
-2. Faz uma cópia do banco, troca os arquivos e reinicia.
-3. Se o bot não ligar, ou o painel não abrir, volta sozinho para a versão anterior. O Início conta como terminou.
-
-Precisa de: pasta criada com `git clone`, arquivos do usuário que roda o bot, systemd com `Restart=always`, 400 MB livres no disco e uns 220 MB de memória. Recusa se houver arquivo mudado à mão na VPS. Quem controla o seu GitHub controla o bot: ligue a verificação em duas etapas lá.
-
-### Voltar uma cópia do banco
-
-Em **Cópias**, toque em **Voltar para esta**. Pede a senha e a palavra VOLTAR, confere a cópia, guarda o estado atual e reinicia. O que mudou depois da cópia deixa de valer, em todos os servidores. Se o bot não ligar com ela, tudo volta ao que era. Imagens e áudios enviados não fazem parte da cópia.
-
-Ao voltar, a verificação +18 fica um dia sem expulsar ninguém, porque os prazos também voltam no tempo: confira as configurações dela. Lembretes e anúncios agendados daquela época podem sair de novo.
-
-A cópia diária sai de madrugada e guarda as 7 últimas, sem apagar as suas (até 5) nem as feitas antes de uma troca (até 3). Elas ficam na mesma máquina: baixe uma de vez em quando.
-
-### Avisos no seu privado
-
-Em **Ajustes > Opções**, coloque o seu ID. O bot avisa quando o disco ou a memória estão acabando, a cópia falhou, ele caiu e voltou, a máquina pede para reiniciar ou saiu versão nova. Fora do ar, ele não consegue avisar: para isso, use um monitor externo.
-
-### O que continua no terminal
-
-Reiniciar a máquina, atualizar o Ubuntu e mexer no systemd exigem root, e o bot não tem esse poder de propósito. O painel também não aceita comandos livres.
-
-### Testar
-
-**Testar agora** só confere: não muda nada nem manda mensagem. Em cada servidor, procura permissão que falta, canal ou cargo do `/config` que foi apagado, comandos não registrados e backup atrasado. Para testar o envio, abra o servidor e use **Testar neste servidor**: o bot manda, edita e apaga uma mensagem no canal da equipe.
-
-### Trocar o token ou a senha
-
-A troca pede a senha atual do painel e grava no `.env`. O valor guardado nunca aparece na tela. O token novo é conferido com o Discord antes: se for recusado ou for de outro bot, nada muda. Ele passa a valer ao reiniciar o bot. A senha nova vale na hora.
-
-Se o token parar de valer, o bot fica fora do Discord, mas o painel continua aberto para você colocar o novo. O **Client Secret** do portal não é usado por este bot.
-
-Os anúncios vão para o canal de alertas ou de registros da equipe e não marcam ninguém. Sem esses canais, podem ir para o privado do dono do servidor.
 
 ## Créditos
 

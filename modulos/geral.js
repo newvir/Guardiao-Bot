@@ -11,7 +11,7 @@ const NECESSARIAS = {
   ViewChannel: 'Ver canais', SendMessages: 'Enviar mensagens', EmbedLinks: 'Inserir links', AttachFiles: 'Anexar arquivos', ReadMessageHistory: 'Ver histórico de mensagens', AddReactions: 'Adicionar reações', MentionEveryone: 'Mencionar @everyone e cargos',
   ManageRoles: 'Gerenciar cargos', ManageChannels: 'Gerenciar canais', ManageGuild: 'Gerenciar servidor', ManageMessages: 'Gerenciar mensagens', ManageThreads: 'Gerenciar tópicos', ManageWebhooks: 'Gerenciar webhooks', ViewAuditLog: 'Ver registro de auditoria',
   CreatePublicThreads: 'Criar tópicos públicos', CreatePrivateThreads: 'Criar tópicos privados', SendMessagesInThreads: 'Enviar mensagens em tópicos', CreateInstantInvite: 'Criar convite',
-  KickMembers: 'Expulsar membros', BanMembers: 'Banir membros', ModerateMembers: 'Aplicar castigo a membros', Connect: 'Conectar', Speak: 'Falar', MoveMembers: 'Mover membros', MuteMembers: 'Silenciar membros na voz', ManageNicknames: 'Gerenciar apelidos', UseExternalApps: 'Usar apps externos', CreateGuildExpressions: 'Criar expressões', ManageGuildExpressions: 'Gerenciar expressões',
+  KickMembers: 'Expulsar membros', BanMembers: 'Banir membros', ModerateMembers: 'Aplicar castigo a membros', Connect: 'Conectar', Speak: 'Falar', MoveMembers: 'Mover membros', MuteMembers: 'Silenciar membros na voz', ManageNicknames: 'Gerenciar apelidos', UseExternalApps: 'Usar apps externos', CreateGuildExpressions: 'Criar expressões',
 };
 
 const linha = (...c) => new ActionRowBuilder().addComponents(...c);
@@ -52,13 +52,13 @@ function telaAjuda(ctx, i, id) {
   const cats = ctx.categorias.map((c) => ({ ...c, lista: c.comandos.filter((x) => ctx.podeUsar(i, x.permissao)) })).filter((c) => c.lista.length && ctx.categoriaLigada(i.guildId, c.id));
   const reais = cats.filter((x) => x.id !== 'geral'); if (!cats.length) return { content: 'Nenhum comando está ligado para você neste servidor.', embeds: [], components: [] };
   const link = (nome) => { const n = ctx.idComando(i.guildId, nome.split(' ')[0]); return n ? `</${nome}:${n}>` : `**/${nome}**`; }; const subsDe = (d) => d.options?.filter((o) => o.type <= 2) ?? [];
-  // Alguns subcomandos são de poucos, embora o comando seja de mais gente. A descrição começa dizendo de quem.
-  const deQuem = (o) => !/^Administradores:/.test(o.description) || i.memberPermissions.has(P.Administrator); const paraMim = (o) => deQuem(o) && (!/^Dono:/.test(o.description) || i.user.id === i.guild.ownerId) && (!/^Equipe:/.test(o.description) || ctx.ehStaff(i.member)); const doNome = new Map(reais.flatMap((x) => x.lista).map((x) => [x.dados.name, x.dados.toJSON()]));
-  const avulsos = AVULSOS.flatMap((nome) => { const [base, sub] = nome.split(' '); const d = doNome.get(base); if (!d) return []; const x = sub ? subsDe(d).find((o) => o.name === sub) : d; return x && paraMim(x) ? [`${link(nome)} ${x.description}`] : []; });
+  // O painel de "aniversario" e "sugestao" é só de administrador, embora o comando seja de todos.
+  const soAdm = new Set(['aniversario painel', 'sugestao painel']); const doNome = new Map(reais.flatMap((x) => x.lista).map((x) => [x.dados.name, x.dados.toJSON()]));
+  const avulsos = AVULSOS.flatMap((nome) => { const [base, sub] = nome.split(' '); const d = doNome.get(base); if (!d || (soAdm.has(nome) && !i.memberPermissions.has(P.Administrator))) return []; const x = sub ? subsDe(d).find((o) => o.name === sub) : d; return x ? [`${link(nome)} ${x.description}`] : []; });
   const telas = [...(avulsos.length ? [{ id: 'inicio', nome: 'Comece aqui', descricao: 'Funcionam na hora, sem configurar nada antes.' }] : []), ...cats]; const c = telas.find((x) => x.id === id) ?? telas[0];
   const texto = c.id === 'inicio' ? avulsos.join('\n') : c.lista.map((x) => {
-    const d = x.dados.toJSON(); if (d.type && d.type !== 1) return `**${d.name}**: segure a ${d.type === 3 ? 'mensagem' : 'pessoa'} (no computador, botão direito) > **Apps**`;
-    const subs = subsDe(d).filter(paraMim); return subs.length ? subs.map((o) => `${link(`${d.name} ${o.name}`)} ${o.description}`).join('\n') : `${link(d.name)} ${d.description}`;
+    const d = x.dados.toJSON(); if (d.type && d.type !== 1) return `Botão direito > Apps > **${d.name}**`;
+    const subs = subsDe(d); return subs.length ? subs.map((o) => `${link(`${d.name} ${o.name}`)} ${o.description}`).join('\n') : `${link(d.name)} ${d.description}`;
   }).join('\n');
   const fim = i.memberPermissions.has(P.Administrator) ? '\n\n-# Comandos demais? Escolha o que aparece em `/modulos`.' : '';
   return { content: '', embeds: [ctx.embed(`Ajuda · ${c.nome}`, `${c.descricao}\nToque em um comando para usar.\n\n${texto}${fim}`)], components: [linha(new StringSelectMenuBuilder().setCustomId('cfg:ajuda').addOptions(telas.map((x) => ({ value: x.id, label: x.nome, description: cortar(x.descricao, 100), default: x.id === c.id }))))] };
@@ -102,7 +102,6 @@ function lerTexto(campo, txt) {
 const barrado = (i, ctx) => (ctx.cfg(i.guildId, 'geral').soDono && i.user.id !== i.guild.ownerId ? '🔒 O dono do servidor deixou as configurações só para ele. Peça a ele para mudar.' : null);
 
 module.exports = {
-  NECESSARIAS,
   nome: 'geral', titulo: 'Geral', prefixo: 'cfg',
   descricao: 'Canais e cargos usados por todas as partes do bot.',
   padrao: { canalLogs: null, canalAlertas: null, cargoAlerta: null, cargosStaff: [], cargoQuarentena: null, canalQuarentena: null, categoriaStaff: null, soDono: false, imagens: true, escondidas: [] },
@@ -111,7 +110,7 @@ module.exports = {
     { chave: 'canalLogs', nome: 'Canal de registros', tipo: 'canal' },
     { chave: 'canalAlertas', nome: 'Canal de alertas', tipo: 'canal', dica: 'Onde a staff decide casos suspeitos. Vazio usa o de registros.' },
     { chave: 'cargoAlerta', nome: 'Cargo marcado nos alertas', tipo: 'cargo' },
-    { chave: 'cargosStaff', nome: 'Cargos da staff', tipo: 'cargos', dica: 'Nunca são punidos automaticamente e podem usar os botões. Para os comandos aparecerem, o cargo também precisa de Castigar membros.' },
+    { chave: 'cargosStaff', nome: 'Cargos da staff', tipo: 'cargos', dica: 'Nunca são punidos automaticamente e podem usar os botões de moderação.' },
     { chave: 'imagens', nome: 'Respostas em imagem', tipo: 'bool', dica: 'Desligado, tudo volta a ser texto para o servidor inteiro. Ligado, cada pessoa ainda pode trocar no botão da resposta.' },
     { chave: 'soDono', nome: 'Só o dono muda configurações', tipo: 'bool', dica: 'Vale para /config, /modulos e /instalar. Só o dono liga e desliga.' },
   ],

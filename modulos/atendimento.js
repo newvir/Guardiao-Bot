@@ -232,7 +232,7 @@ async function candidatos(ctx, uid) {
   const ligacoes = db.all('SELECT * FROM atendimento_ligacoes').filter((l) => client.guilds.cache.has(l.apelacao) && client.guilds.cache.has(l.principal));
   const deApelacao = new Set(ligacoes.map((l) => l.apelacao));
   const por = (g) => {
-    if (!g || ctx.travas?.de(g.id) || !ctx.cfg(g.id, 'atendimento').ativo) return null;
+    if (!g || !ctx.cfg(g.id, 'atendimento').ativo) return null;
     if (!mapa.has(g.id)) {
       const caso = db.get(`SELECT tipo, criado_em FROM casos WHERE guild = ? AND usuario = ? AND anulado = 0 AND tipo IN (${PUNICOES.map((t) => `'${t}'`).join(', ')}) ORDER BY criado_em DESC LIMIT 1`, g.id, uid);
       mapa.set(g.id, { guild: g, punidoEm: caso?.criado_em ?? 0, tipo: caso?.tipo, aberto: conversa(ctx, g.id, uid)?.estado === 'aberto' });
@@ -287,7 +287,7 @@ async function receberDM(ctx, msg) {
   if (r.n > 30) return; // teto fixo, antes de qualquer consulta ao Discord
   const e = ctx.db.get('SELECT guild FROM atendimento_escolhas WHERE usuario = ? AND em > ?', uid, ctx.agora() - DIA);
   const atalho = e && ctx.client.guilds.cache.get(e.guild);
-  if (atalho && !ctx.travas?.de(atalho.id) && ctx.cfg(atalho.id, 'atendimento').ativo && conversa(ctx, atalho.id, uid)?.estado === 'aberto') return entregar(ctx, atalho, msg, r);
+  if (atalho && ctx.cfg(atalho.id, 'atendimento').ativo && conversa(ctx, atalho.id, uid)?.estado === 'aberto') return entregar(ctx, atalho, msg, r);
   const { espera } = est(ctx); const pend = espera.get(uid);
   if (pend && ctx.agora() - pend.em < 30 * MIN) { if (pend.msgs.length < 10) pend.msgs.push(msg); return; }
   const lista = await candidatos(ctx, uid);
@@ -344,14 +344,6 @@ async function entregar(ctx, guild, msg, r, temOutros = false) {
   });
 }
 
-// Pelo servidor: quem não sabe que pode escrever no privado do bot. O resto segue o mesmo caminho da mensagem privada.
-async function falar(ctx, i, texto) {
-  const { guild } = i; if (!ctx.cfg(guild.id, 'atendimento').ativo) return 'O atendimento não está ligado neste servidor. Procure alguém da equipe.'; if (!texto) return 'Escreva a mensagem.';
-  const copia = await i.user.send({ embeds: [ctx.embed(`Sua mensagem para a equipe de ${guild.name}`, `${texto}\n\n-# A resposta chega aqui. Para continuar, é só escrever nesta conversa.`, 'info')] }).then(() => true, () => false);
-  let recusa = null; await entregar(ctx, guild, { id: null, author: i.user, content: texto, attachments: new Map(), react: async () => {}, reply: async (p) => { recusa = typeof p === 'string' ? p : p.content; } }, ritmo(ctx, i.user.id));
-  if (recusa) return `⚠️ ${recusa}`; return copia ? '✅ A equipe recebeu. A resposta chega no seu privado, pelo bot.' : '✅ A equipe recebeu, mas ⚠️ **não consegue te responder**: seu privado está fechado para este servidor. Abra em Configurações de privacidade do servidor > **Mensagens diretas**.';
-}
-const modalFalar = () => modal('at:falar-ok', 'Falar com a equipe', ['texto', 'O que você quer dizer?', true]);
 // ---- resposta da staff ----
 const EXPLICA = {
   50007: 'A pessoa fechou as DMs ou bloqueou o bot.',
@@ -387,7 +379,6 @@ async function mensagemNoTopico(ctx, msg) {
   if (!ctx.ehStaff(membro)) { await msg.reply({ content: 'Só a equipe pode responder por aqui. Nada foi enviado.', allowedMentions: { parse: [] } }); return; }
   const texto = textoDe(msg);
   if (texto.startsWith('//')) { guardar(ctx, guild.id, uid, { direcao: 'nota', autor: membro.id, autorNome: membro.user.tag, conteudo: texto.slice(2).trim(), anexos: listaAnexos(msg), topico: msg.id, postada: true }); return; }
-  if (!ctx.cfg(guild.id, 'atendimento').ativo) { await msg.reply({ content: '⚠️ **Não enviei.** O atendimento está desligado, e a pessoa não conseguiria responder. Um administrador liga em `/config` > **Atendimento por DM**.', allowedMentions: { parse: [] } }); return; }
   await emFila(ctx, guild.id, uid, async () => {
     const r = await responder(ctx, guild, uid, membro, texto, listaAnexos(msg), msg.id);
     if (r.erro) { await msg.react('⚠️').catch(() => {}); await msg.reply({ content: `⚠️ **Não entregue.** ${r.erro}`, allowedMentions: { parse: [] } }); return; }
@@ -409,7 +400,7 @@ const fechar = (ctx, guild, uid, membro, { avisar = true } = {}) => emFila(ctx, 
   await atualizarCartao(ctx, guild, uid, { arquivar: true });
 });
 async function bloquear(ctx, guild, uid, membro, motivo, ms) {
-  const alvo = await ctx.buscarMembro(guild, uid); if (alvo && membro.id !== guild.ownerId && (uid === guild.ownerId || alvo.roles.highest.comparePositionTo(membro.roles.highest) >= 0)) throw new Error('O cargo dessa pessoa é igual ou maior que o seu.');
+  const alvo = await guild.members.fetch(uid).catch(() => null); if (alvo && membro.id !== guild.ownerId && (uid === guild.ownerId || alvo.roles.highest.comparePositionTo(membro.roles.highest) >= 0)) throw new Error('O cargo dessa pessoa é igual ou maior que o seu.');
   ctx.db.run('INSERT INTO atendimento_bloqueios VALUES (?, ?, ?, ?, ?, ?, 0) ON CONFLICT DO UPDATE SET autor = excluded.autor, motivo = excluded.motivo, criado_em = excluded.criado_em, expira_em = excluded.expira_em, avisado = 0',
     guild.id, uid, membro.id, motivo || 'Sem motivo informado', ctx.agora(), ms ? ctx.agora() + ms : null);
   await ctx.log(guild, 'Atendimento: usuário bloqueado', `**Usuário:** <@${uid}> (\`${uid}\`)\n**Por:** ${membro}\n**Duração:** ${textoDuracao(ms)}\n**Motivo:** ${motivo || 'Sem motivo informado'}`, 'aviso');
@@ -445,7 +436,7 @@ const QUEM = { usuario: 'Usuário', staff: 'Equipe', bot: 'Bot', nota: 'Nota int
 function transcricao(ctx, guild, uid, formato = 'txt') {
   const l = ctx.db.all('SELECT * FROM atendimento_mensagens WHERE guild = ? AND usuario = ? ORDER BY id DESC LIMIT 5000', guild.id, uid).reverse();
   if (!l.length) return null;
-  const data = (ms) => new Date(ms).toLocaleString('pt-BR', { timeZone: ctx.cfg(guild.id, 'estatisticas').fuso });
+  const data = (ms) => new Date(ms).toLocaleString('pt-BR');
   const nome = `atendimento-${uid}.${formato}`;
   const anexos = (m) => JSON.parse(m.anexos);
   const marca = (m) => `${m.apagada ? ' (apagada)' : ''}${m.editada_em ? ' (editada)' : ''}`;
@@ -536,7 +527,6 @@ CREATE TABLE IF NOT EXISTS atendimento_escolhas (usuario TEXT PRIMARY KEY, guild
       .addSubcommand((s) => s.setName('bloquear').setDescription('Impede alguém de mandar mensagens à equipe').addUserOption((o) => o.setName('usuario').setDescription('Pessoa (ou ID)').setRequired(true)).addStringOption((o) => o.setName('motivo').setDescription('A pessoa vê este motivo').setMaxLength(500)).addStringOption((o) => o.setName('duracao').setDescription('Ex.: 12h, 7d. Vazio: permanente')))
       .addSubcommand((s) => s.setName('desbloquear').setDescription('Libera alguém bloqueado').addUserOption((o) => o.setName('usuario').setDescription('Pessoa (ou ID)').setRequired(true)))
       .addSubcommand((s) => s.setName('lista').setDescription('Conversas abertas e pessoas bloqueadas'))
-      .addSubcommand((s) => s.setName('painel').setDescription('Administradores: publica aqui o botão Falar com a equipe'))
       .addSubcommand((s) => s.setName('transcricao').setDescription('Baixa a conversa inteira').addUserOption((o) => o.setName('usuario').setDescription('Vazio: a deste tópico')).addStringOption((o) => o.setName('formato').setDescription('Padrão: txt').addChoices({ name: 'txt', value: 'txt' }, { name: 'html', value: 'html' })))
       .addSubcommand((s) => s.setName('ligar-apelacao').setDescription('Dono: usa outro servidor seu para receber apelações').addStringOption((o) => o.setName('servidor').setDescription('Servidor de apelação').setRequired(true).setAutocomplete(true)).addStringOption((o) => o.setName('convite').setDescription('Convite permanente dele (discord.gg/…)')))
       .addSubcommand((s) => s.setName('desligar-apelacao').setDescription('Dono: desfaz a ligação com o servidor de apelação')),
@@ -549,7 +539,6 @@ CREATE TABLE IF NOT EXISTS atendimento_escolhas (usuario TEXT PRIMARY KEY, guild
     async executar(i, ctx) {
       const sub = i.options.getSubcommand(); const { guild } = i;
       if (sub === 'ligar-apelacao') return ligarApelacao(i, ctx);
-      if (sub === 'painel') { if (!i.memberPermissions.has(P.Administrator)) throw new Error('Só administradores.'); if (!ctx.cfg(guild.id, 'atendimento').ativo) throw new Error('O atendimento está desligado. Ligue em `/config` > **Atendimento por DM**.'); await i.channel.send({ embeds: [ctx.embed('Precisa da equipe?', 'Toque no botão e escreva. Só a equipe lê, e a resposta chega no seu privado, pelo bot.')], components: [linha(botao('at:falar', 'Falar com a equipe', ButtonStyle.Primary))] }); return i.editReply('✅ Painel publicado.'); }
       if (sub === 'desligar-apelacao') {
         if (i.user.id !== guild.ownerId) throw new Error('Só o dono do servidor pode fazer isso.');
         const n = ctx.db.run('DELETE FROM atendimento_ligacoes WHERE principal = ? OR apelacao = ?', guild.id, guild.id).changes;
@@ -577,7 +566,7 @@ CREATE TABLE IF NOT EXISTS atendimento_escolhas (usuario TEXT PRIMARY KEY, guild
         return i.editReply(`${t} ${r?.erro ? `\n⚠️ Mensagem não entregue. ${r.erro}` : r ? 'Mensagem entregue.' : 'Escreva no tópico para a pessoa receber por DM.'}`);
       });
     },
-  }, { dados: new SlashCommandBuilder().setName('falar-com-equipe').setDescription('Manda uma mensagem que só a equipe lê'), permissao: 'todos', semDefer: true, executar: (i) => i.showModal(modalFalar()) }],
+  }],
   async componente(i, ctx) {
     const [, acao, uid] = i.customId.split(':');
     if (acao === 'srv' || acao === 'trocar') {
@@ -594,7 +583,6 @@ CREATE TABLE IF NOT EXISTS atendimento_escolhas (usuario TEXT PRIMARY KEY, guild
     }
     if (!i.inCachedGuild()) return;
     const { guild } = i;
-    if (acao === 'falar') return i.showModal(modalFalar()); if (acao === 'falar-ok') { await i.deferReply({ flags: 64 }); return i.editReply(await falar(ctx, i, i.fields.getTextInputValue('texto').trim())); }
     if (!ctx.ehStaff(i.member)) return i.reply({ content: 'Só a equipe pode usar isso.', flags: 64 });
     if (acao.startsWith('aceitar') && !i.memberPermissions.has(P.BanMembers)) return i.reply({ content: 'Você precisa da permissão Banir membros.', flags: 64 });
     if (acao === 'bloquear') return i.showModal(modal(`at:bloquear-ok:${uid}`, 'Bloquear mensagens', ['motivo', 'Motivo (a pessoa vê)', true], ['duracao', 'Duração (vazio: permanente)', false, '12h, 7d']));
@@ -604,7 +592,6 @@ CREATE TABLE IF NOT EXISTS atendimento_escolhas (usuario TEXT PRIMARY KEY, guild
     const campo = (n) => i.fields.getTextInputValue(n).trim();
     // Fechar arquiva o tópico; responder nele depois pode falhar, e tudo bem.
     if (acao === 'fechar') { await fechar(ctx, guild, uid, i.member); return i.editReply('🔒 Conversa fechada.').catch(() => {}); }
-    if (['reabrir', 'prontas', 'enviar'].includes(acao) && !ctx.cfg(guild.id, 'atendimento').ativo) return i.editReply('O atendimento está desligado. Um administrador liga em `/config` > **Atendimento por DM**.');
     if (acao === 'reabrir') { await emFila(ctx, guild.id, uid, () => sincronizar(ctx, guild, uid, { estado: 'aberto' })); return i.editReply('Conversa reaberta.'); }
     if (acao === 'bloquear-ok') return i.editReply(await bloquear(ctx, guild, uid, i.member, campo('motivo'), lerPrazo(campo('duracao'))));
     if (acao === 'desbloquear') return i.editReply(await desbloquear(ctx, guild, uid, i.member));

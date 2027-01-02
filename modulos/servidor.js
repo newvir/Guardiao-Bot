@@ -41,7 +41,6 @@ function preservados(ctx, guild) {
   const g = ctx.cfg(guild.id, 'geral'); const v = ctx.verif(guild.id); const s = new Set([guild.rulesChannelId, guild.publicUpdatesChannelId, guild.safetyAlertsChannelId, g.canalLogs, g.canalAlertas, g.canalQuarentena, g.categoriaStaff, v?.textoId, v?.vozId, fechado(ctx, guild.id)?.canal, ...ctx.cfg(guild.id, 'servidor').categoriasArquivo].filter(Boolean));
   for (const m of ctx.modulos.values()) for (const c of m.campos ?? []) { const x = ctx.cfg(guild.id, m.nome)[c.chave]; if (c.tipo === 'canal' && x) s.add(x); }
   for (const c of ctx.excecoes.canaisDe(guild)) if ((g.categoriaStaff && c.parentId === g.categoriaStaff) || ficha(ctx, guild.id, c.id)?.que === 'arquivo') s.add(c.id);
-  for (const x of ctx.db.all('SELECT canal FROM salas WHERE guild = ?', guild.id)) s.add(x.canal);
   for (const id of [...s]) { const pai = guild.channels.cache.get(id)?.parentId; if (pai) s.add(pai); }
   return s;
 }
@@ -123,23 +122,16 @@ function planoEsconder(ctx, canal, veem, soQuemJaVe) {
   return alvos;
 }
 async function esconder(ctx, canal, que, veem, soQuemJaVe, autor, extra = {}) {
-  if (ficha(ctx, canal.guild.id, canal.id)?.que === 'desfazer') await mostrar(ctx, canal);
   const alvos = planoEsconder(ctx, canal, veem, soQuemJaVe);
   if (!alvos.length && que === 'fechado') return false;
   // Grava antes: se o bot cair no meio, ainda dá para voltar.
   if (!ctx.db.run('INSERT INTO servidor_ocultos VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING', canal.guild.id, canal.id, que, JSON.stringify(alvos), extra.pai ?? null, extra.paiNome ?? null, extra.posicao ?? null, autor, ctx.agora()).changes) return false;
-  let n = 0; try { for (const a of alvos) { await canal.permissionOverwrites.edit(a.id, { ViewChannel: a.valor }, { type: a.type, reason: que === 'arquivo' ? 'Canal arquivado' : 'Servidor fechado' }); n++; } } catch (e) {
-    // Só o que mudou precisa voltar. Sem nada mudado, a ficha sai: senão o canal contaria como guardado sem estar.
-    ctx.db.run('UPDATE servidor_ocultos SET estado = ? WHERE guild = ? AND canal = ?', JSON.stringify(alvos.slice(0, n)), canal.guild.id, canal.id); await recuar(ctx, canal, que); throw e;
-  }
+  try { for (const a of alvos) await canal.permissionOverwrites.edit(a.id, { ViewChannel: a.valor }, { type: a.type, reason: que === 'arquivo' ? 'Canal arquivado' : 'Servidor fechado' }); } catch (e) { await mostrar(ctx, canal).catch(() => {}); throw e; }
   return true;
 }
-// Volta atrás. Se nem isso der, fica anotado e a tarefa tenta de novo.
-const recuar = (ctx, canal, que) => mostrar(ctx, canal).catch(() => { if (que === 'arquivo') ctx.db.run("UPDATE servidor_ocultos SET que = 'desfazer' WHERE guild = ? AND canal = ?", canal.guild.id, canal.id); });
 async function mostrar(ctx, canal) {
   const l = ficha(ctx, canal.guild.id, canal.id); if (!l) return false; const razao = l.que === 'arquivo' ? 'Canal desarquivado' : 'Servidor reaberto';
   for (const a of JSON.parse(l.estado).reverse()) {
-    if (a.antes === true && a.id === canal.guild.id && ctx.naoReabrir(canal)) a.antes = null;
     if (a.type === OverwriteType.Role && !canal.guild.roles.cache.has(a.id)) continue;
     const o = canal.permissionOverwrites.cache.get(a.id);
     try {
@@ -163,10 +155,10 @@ async function categoriaArquivo(ctx, guild) {
 }
 async function arquivar(ctx, canal, autor, motivo) {
   const { guild } = canal;
-  if (ficha(ctx, guild.id, canal.id)?.que === 'desfazer') await mostrar(ctx, canal); if (ficha(ctx, guild.id, canal.id)) throw new Error('já está arquivado');
+  if (ficha(ctx, guild.id, canal.id)) throw new Error('já está arquivado');
   const cat = await categoriaArquivo(ctx, guild); const pai = canal.parent;
   await esconder(ctx, canal, 'arquivo', quemVeArquivo(ctx, guild), false, autor, { pai: pai?.id, paiNome: pai?.name, posicao: canal.rawPosition });
-  try { await canal.setParent(cat.id, { lockPermissions: false, reason: cortar(motivo || 'Canal arquivado', 400) }); } catch (e) { await recuar(ctx, canal, 'arquivo'); throw e; }
+  try { await canal.setParent(cat.id, { lockPermissions: false, reason: cortar(motivo || 'Canal arquivado', 400) }); } catch (e) { await mostrar(ctx, canal).catch(() => {}); throw e; }
 }
 async function desarquivar(ctx, canal) {
   const { guild } = canal; const l = ficha(ctx, guild.id, canal.id); if (l?.que !== 'arquivo') throw new Error('não está arquivado por mim');
@@ -242,7 +234,7 @@ async function planoPessoa(ctx, guild, autor, de, para, igual, excecoes) {
   if (ctx.emQuarentena(guild.id, para.id)) throw new Error('Essa pessoa está em quarentena. Retire com /perdoar quarentena antes.');
   const dono = autor.id === guild.ownerId; const avisos = new Set(); const v = ctx.verif(guild.id); const q = ctx.cfg(guild.id, 'geral').cargoQuarentena;
   if (!dono && para.id !== autor.id && (para.id === guild.ownerId || para.roles.highest.comparePositionTo(autor.roles.highest) >= 0)) throw new Error('O cargo dessa pessoa é igual ou maior que o seu.');
-  const barra = (r) => (r.id === q ? 'é o cargo da quarentena' : [v?.verificadoId, v?.limitadoId, v?.botsId].includes(r.id) ? 'é da verificação, e cada um precisa fazer a sua' : r.managed ? 'pertence a um bot ou integração' : !r.editable ? 'está acima do meu cargo' : !dono && r.comparePositionTo(autor.roles.highest) >= 0 ? 'é igual ou maior que o seu cargo' : null);
+  const barra = (r) => (r.id === q ? 'é o cargo da quarentena' : [v?.verificadoId, v?.limitadoId].includes(r.id) ? 'é da verificação, e cada um precisa fazer a sua' : r.managed ? 'pertence a um bot ou integração' : !r.editable ? 'está acima do meu cargo' : !dono && r.comparePositionTo(autor.roles.highest) >= 0 ? 'é igual ou maior que o seu cargo' : null);
   const filtrar = (l, verbo) => l.filter((r) => { const b = barra(r); if (b) avisos.add(`Não ${verbo} <@&${r.id}>: ${b}.`); return !b; });
   const dar = filtrar([...de.roles.cache.values()].filter((r) => r.id !== guild.id && !para.roles.cache.has(r.id)), 'dou'); const tirar = igual ? filtrar([...para.roles.cache.values()].filter((r) => r.id !== guild.id && !de.roles.cache.has(r.id)), 'tiro') : [];
   const perigo = ctx.excecoes.nomesPerigo(dar.reduce((n, r) => n | r.permissions.bitfield, 0n) & ~para.permissions.bitfield);
@@ -283,14 +275,13 @@ CREATE TABLE IF NOT EXISTS servidor_ocultos (guild TEXT, canal TEXT, que TEXT, e
 CREATE TABLE IF NOT EXISTS servidor_fechado (guild TEXT PRIMARY KEY, canal TEXT, tipo TEXT, mensagem TEXT, conversa INTEGER, ate INTEGER, autor TEXT, criado_em INTEGER, aviso TEXT);
 CREATE TABLE IF NOT EXISTS servidor_copias (id INTEGER PRIMARY KEY, guild TEXT, usuario TEXT, dados TEXT, criado_em INTEGER);`,
   comandos: [
-    { dados: new SlashCommandBuilder().setName('modelos').setDescription('Cria só canais básicos por tema. Para tudo já ligado, use /montar-servidor'), permissao: 'admin', executar: (i, ctx) => i.editReply(telaModelos(ctx, i, nova({ autor: i.user.id, guild: i.guildId, modelo: null, equipe: false, atual: 'manter' }))) },
-    { dados: new SlashCommandBuilder().setName('canal').setDescription('Escolhe quem vê cada canal e arquiva sem perder o histórico')
+    { dados: new SlashCommandBuilder().setName('modelos').setDescription('Monta o servidor a partir de um modelo pronto'), permissao: 'admin', executar: (i, ctx) => i.editReply(telaModelos(ctx, i, nova({ autor: i.user.id, guild: i.guildId, modelo: null, equipe: false, atual: 'manter' }))) },
+    { dados: new SlashCommandBuilder().setName('canal').setDescription('Arquiva canais sem perder o histórico')
       .addSubcommand((s) => s.setName('arquivar').setDescription('Guarda canais numa categoria que só administradores veem').addChannelOption((o) => o.setName('canal').setDescription('Canal ou categoria (vazio: escolher vários)')).addStringOption((o) => o.setName('motivo').setDescription('Motivo').setMaxLength(300)))
       .addSubcommand((s) => s.setName('desarquivar').setDescription('Devolve canais ao lugar e às permissões de antes').addChannelOption((o) => o.setName('canal').setDescription('Canal (vazio: escolher na lista)')))
-      .addSubcommand((s) => s.setName('arquivados').setDescription('Lista os canais arquivados'))
-      .addSubcommand((s) => s.setName('acesso').setDescription('Escolhe quais cargos veem e escrevem num canal ou categoria').addChannelOption((o) => o.setName('canal').setDescription('Canal ou categoria (vazio: escolher vários)'))), permissao: 'admin',
+      .addSubcommand((s) => s.setName('arquivados').setDescription('Lista os canais arquivados')), permissao: 'admin',
     async executar(i, ctx) {
-      const sub = i.options.getSubcommand(); if (sub === 'acesso') return ctx.arrumar.acesso(i, i.options.getChannel('canal')); const c = sub !== 'arquivados' ? i.options.getChannel('canal') : null;
+      const sub = i.options.getSubcommand(); const c = sub !== 'arquivados' ? i.options.getChannel('canal') : null;
       if (sub === 'arquivar') {
         if (c) return arquivarVarios(ctx, i, [c.id], i.options.getString('motivo'));
         return i.editReply({ embeds: [ctx.embed('Arquivar canais', 'Escolha até 25 canais ou categorias. O histórico fica guardado, e só administradores veem.')], components: [linha(new ChannelSelectMenuBuilder().setCustomId('sv:arq').setPlaceholder('Canais para arquivar').setMinValues(1).setMaxValues(25))] });
@@ -298,16 +289,13 @@ CREATE TABLE IF NOT EXISTS servidor_copias (id INTEGER PRIMARY KEY, guild TEXT, 
       if (c) { if (fechado(ctx, i.guildId)) throw new Error('O servidor está fechado. Use /servidor reabrir antes.'); await ctx.comTrava(i.guildId, 'desarquivar', () => desarquivar(ctx, i.guild.channels.cache.get(c.id))); return i.editReply(`✅ ${c} voltou ao lugar, com as permissões de antes.`); }
       return i.editReply(telaArquivados(ctx, i.guild));
     } },
-    { dados: new SlashCommandBuilder().setName('servidor').setDescription('Analisa e corrige permissões, limpa, fecha para manutenção e reabre')
-      .addSubcommand((s) => s.setName('analisar').setDescription('Acha permissões erradas, corrige e pergunta o que tiver dúvida')).addSubcommand((s) => s.setName('voltar').setDescription('Desfaz uma correção, mudança de acesso ou limpeza. Você escolhe qual'))
-      .addSubcommand((s) => s.setName('enxugar').setDescription('Mostra o que dá para tirar e pergunta canal por canal, sem quebrar o bot'))
-      .addSubcommand((s) => s.setName('limpar').setDescription('Tira um modelo montado antes, ou os canais de um servidor já feito'))
+    { dados: new SlashCommandBuilder().setName('servidor').setDescription('Fecha o servidor para manutenção ou arquiva, e reabre depois')
       .addSubcommand((s) => s.setName('manutencao').setDescription('Esconde os canais e mostra só um aviso').addStringOption((o) => o.setName('mensagem').setDescription('Texto do aviso').setMaxLength(1500)).addBooleanOption((o) => o.setName('conversa').setDescription('Deixar as pessoas conversarem no canal do aviso')).addStringOption((o) => o.setName('duracao').setDescription('Reabre sozinho depois: 30m, 2h, 1d')))
       .addSubcommand((s) => s.setName('arquivar').setDescription('Encerra o servidor: esconde tudo e deixa um aviso').addStringOption((o) => o.setName('mensagem').setDescription('Texto do aviso').setMaxLength(1500)).addBooleanOption((o) => o.setName('conversa').setDescription('Deixar as pessoas conversarem no canal do aviso')))
       .addSubcommand((s) => s.setName('reabrir').setDescription('Devolve os canais como estavam'))
       .addSubcommand((s) => s.setName('status').setDescription('Mostra se o servidor está fechado')), permissao: 'admin',
     async executar(i, ctx) {
-      const sub = i.options.getSubcommand(); if (['analisar', 'voltar', 'limpar', 'enxugar'].includes(sub)) return ctx.arrumar[sub](i); const l = fechado(ctx, i.guildId);
+      const sub = i.options.getSubcommand(); const l = fechado(ctx, i.guildId);
       if (sub === 'status') return i.editReply(l ? { embeds: [ctx.embed(TIPOS_FECHAR[l.tipo].titulo, `**Desde:** ${quando(l.criado_em)}\n**Por:** <@${l.autor}>\n**Aviso:** <#${l.canal}>\n**Canais escondidos:** ${ctx.db.get("SELECT COUNT(*) AS n FROM servidor_ocultos WHERE guild = ? AND que = 'fechado'", i.guildId).n}${l.ate ? `\n**Reabre:** ${quando(l.ate, 'R')}` : ''}`, 'aviso')] } : 'O servidor está aberto.');
       const dizer = (x) => i.editReply(x).catch(() => {});
       if (sub === 'reabrir') {
@@ -394,7 +382,6 @@ CREATE TABLE IF NOT EXISTS servidor_copias (id INTEGER PRIMARY KEY, guild TEXT, 
     async channelDelete(ctx, canal) { if (canal.guild) ctx.db.run('DELETE FROM servidor_ocultos WHERE guild = ? AND canal = ? AND que = ?', canal.guild.id, canal.id, 'fechado'); },
   },
   tarefas: [{ cada: MIN, async fn(ctx) {
-    for (const l of ctx.db.all("SELECT guild, canal FROM servidor_ocultos WHERE que = 'desfazer'")) { const guild = ctx.client.guilds.cache.get(l.guild); if (!guild?.available || ctx.ocupado(l.guild)) continue; const c = guild.channels.cache.get(l.canal); if (c) await mostrar(ctx, c).catch(() => {}); else ctx.db.run('DELETE FROM servidor_ocultos WHERE guild = ? AND canal = ?', l.guild, l.canal); }
     for (const l of ctx.db.all('SELECT * FROM servidor_fechado WHERE ate IS NOT NULL AND ate <= ?', ctx.agora())) {
       const guild = ctx.client.guilds.cache.get(l.guild); if (!guild?.available || ctx.ocupado(l.guild)) continue;
       const r = await ctx.comTrava(l.guild, 'reabrir o servidor', () => reabrir(ctx, guild, null)).catch((e) => ({ erros: [e.message] }));
@@ -405,7 +392,7 @@ CREATE TABLE IF NOT EXISTS servidor_copias (id INTEGER PRIMARY KEY, guild TEXT, 
   preparar(ctx) {
     ctx.fechado = (gid) => Boolean(fechado(ctx, gid)); ctx.canalArquivado = (gid, id) => ficha(ctx, gid, id)?.que === 'arquivo' || ctx.cfg(gid, 'servidor').categoriasArquivo.includes(id);
     // Guarda no arquivo os canais que não são do bot nem do Discord. Categoria que ficar vazia sai.
-    ctx.canaisDoBot = (guild) => preservados(ctx, guild); ctx.arquivarCanal = (canal, autor, motivo) => arquivar(ctx, canal, autor, motivo); ctx.desarquivarCanal = (canal) => desarquivar(ctx, canal);
+    ctx.canaisDoBot = (guild) => preservados(ctx, guild);
     ctx.arquivarAntigos = async (guild, autor, motivo, dizer, ficam = new Set()) => {
       const velhos = antigos(ctx, guild).filter((c) => !ficam.has(c.id)); const erros = []; let n = 0; const l = velhos.filter((c) => c.type !== C.GuildCategory);
       for (const [k, c] of l.entries()) { if (k % 5 === 4) await dizer(`Arquivando… ${k + 1} de ${l.length}`); try { await arquivar(ctx, c, autor, motivo); n++; } catch (e) { erros.push(`${c.name}: ${explicar(e)}`); } }

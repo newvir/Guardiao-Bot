@@ -94,7 +94,7 @@ async function enviar(i, ctx) {
   if (r.menor) {
     ctx.db.run('INSERT OR REPLACE INTO recepcao_revisar VALUES (?, ?, ?)', guild.id, i.user.id, ctx.agora()); ctx.db.run('DELETE FROM recepcao_fichas WHERE guild = ? AND usuario = ?', guild.id, i.user.id); const e = ctx.verif(guild.id);
     const tirou = e?.verificadoId && i.member.roles.cache.has(e.verificadoId) ? await i.member.roles.remove(e.verificadoId, 'Triagem: declarou menos de 18 anos').then(() => true, () => false) : false; await acertarCargos(ctx, i.member, null).catch(() => {});
-    await ctx.alertar(guild, 'Triagem: menos de 18 anos', `<@${i.user.id}> (\`${i.user.id}\`) respondeu ter menos de 18 anos. Não guardei a idade.\n${tirou ? 'Tirei o cargo +18 verificado.' : 'Não mexi nos cargos.'}\n\n**Foi engano?** Toque no botão abaixo, depois de conversar com a pessoa.\n**É isso mesmo?** Use \`/punir menor-de-idade\`.`, 'grave', { components: [linha(botao(`engano:${i.user.id}`, 'Foi engano: liberar', ButtonStyle.Success))] });
+    await ctx.alertar(guild, 'Triagem: menos de 18 anos', `<@${i.user.id}> (\`${i.user.id}\`) respondeu ter menos de 18 anos. Não guardei a idade.\n${tirou ? 'Tirei o cargo +18 verificado.' : 'Não mexi nos cargos.'}\n\n**Foi engano?** Libere com \`/recepcao liberar\`.\n**É isso mesmo?** Use \`/punir menor-de-idade\`.`, 'grave');
     await i.editReply('Este servidor é só para maiores de 18 anos. A equipe foi avisada e vai conversar com você.'); const s = salas.get(guild.id); if (s?.gente.has(i.user.id)) { await tirar(guild, s, i.user.id); if (!s.gente.size) await encerrar(ctx, guild, s); } return undefined;
   }
   ctx.db.run('INSERT OR REPLACE INTO recepcao_fichas (guild, usuario, genero, idade, status, dm, regiao, em) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', guild.id, i.user.id, r.genero, r.idade, r.status, r.dm, r.regiao, ctx.agora()); ctx.bus.emit('triagemFeita', { guild, id: i.user.id }); const avisos = [];
@@ -126,16 +126,12 @@ function situacao(ctx, guild) {
 async function ligar(ctx, i, extra) { const { canal, criou } = await prepararCanal(ctx, i.guild); ctx.salvarCfg(i.guildId, 'recepcao', { ...extra, ativo: true }); await trocarTexto(ctx, i.guild); return { canal, criou }; }
 const mostrar = (ctx, i, content) => { const a = audioDe(ctx, i.guildId); return i.editReply({ content, embeds: [situacao(ctx, i.guild)], files: [new AttachmentBuilder(a.ogg, { name: 'boas-vindas.ogg', description: 'Áudio que toca na call' })] }); };
 
-async function liberar(ctx, i, id) {
-  if (id === i.user.id) return 'Outra pessoa da equipe precisa liberar você.'; const n = ctx.db.run('DELETE FROM recepcao_revisar WHERE guild = ? AND usuario = ?', i.guildId, id).changes; if (!n) return `<@${id}> não está esperando a equipe.`;
-  ctx.reiniciarPrazo?.(i.guild, id); await ctx.log(i.guild, 'Triagem liberada', `**Pessoa:** <@${id}>\n**Por:** <@${i.user.id}>`); return `✅ <@${id}> pode entrar na call de verificação e fazer a triagem de novo.`;
-}
 async function comando(i, ctx) {
   const sub = i.options.getSubcommand(); const gid = i.guildId; const c = conf(ctx, gid); const tri = i.options.getBoolean('triagem');
   if (sub === 'ligar') {
     const audio = i.options.getString('audio'); if (audio === 'proprio' && !fs.existsSync(proprio(ctx, gid))) return i.editReply('Ainda não há áudio do servidor. Envie com `/recepcao audio`.');
     const { canal, criou } = await ligar(ctx, i, { ...(audio ? { audio } : {}), ...(tri == null ? {} : { triagem: tri }) }); const verif = ctx.verif(gid)?.ativo;
-    return mostrar(ctx, i, `✅ Recepção ligada em ${canal}. ${criou ? 'Criei essa call agora. ' : ''}${verif ? 'Quem entrar ganha o cargo +18 na hora e ouve o áudio.' : 'Ela só recebe as pessoas. **Para confirmar a idade pelo Discord**, use também `/verificacao configurar`: ele cria a verificação +18, e o áudio passa a tocar nela.'}`);
+    return mostrar(ctx, i, `✅ Recepção ligada em ${canal}. ${criou ? 'Criei essa call agora. ' : ''}${verif ? 'Quem entrar ganha o cargo +18 na hora e ouve o áudio.' : 'Ela só recebe as pessoas. **Para confirmar a idade pelo Discord**, use também `/configurar`: ele cria a verificação +18, e o áudio passa a tocar nela.'}`);
   }
   if (sub === 'audio') {
     const f = i.options.getAttachment('arquivo'); const em = i.options.getInteger('triagem_aos'); if (f.size > 25e6) return i.editReply('O arquivo pode ter até 25 MB.'); if (/^(image|text)\//.test(f.contentType ?? '')) return i.editReply('Isso não é um áudio. Envie em mp3, ogg, wav ou webm.');
@@ -146,7 +142,7 @@ async function comando(i, ctx) {
   if (sub === 'ver') return mostrar(ctx, i, '');
   if (sub === 'desligar') { ctx.salvarCfg(gid, 'recepcao', { ativo: false }); const s = salas.get(gid); if (s) await encerrar(ctx, i.guild, s); await trocarTexto(ctx, i.guild); return i.editReply(`✅ Recepção desligada.${ctx.verif(gid)?.ativo ? ' A verificação volta a tirar a pessoa da call assim que entrega o cargo.' : ' A call continua no servidor: apague se não for usar.'} O \`/triagem\` ${c.triagem ? 'continua funcionando' : 'está desligado'}.`); }
   const alvo = i.options.getUser('pessoa');
-  if (sub === 'liberar') return i.editReply({ content: await liberar(ctx, i, alvo.id), allowedMentions: { parse: [] } });
+  if (sub === 'liberar') { const n = ctx.db.run('DELETE FROM recepcao_revisar WHERE guild = ? AND usuario = ?', gid, alvo.id).changes; if (n) await ctx.log(i.guild, 'Triagem liberada', `**Pessoa:** <@${alvo.id}>\n**Por:** <@${i.user.id}>`); return i.editReply({ content: n ? `✅ <@${alvo.id}> pode entrar na call de verificação e fazer a triagem de novo.` : `<@${alvo.id}> não está esperando a equipe.`, allowedMentions: { parse: [] } }); }
   const x = fichaDe(ctx, gid, alvo.id); return i.editReply({ content: x ? `**Triagem de <@${alvo.id}>** · <t:${Math.floor(x.em / 1000)}:D>\n${T.resumo(x) || 'Não respondeu as perguntas opcionais.'}` : `<@${alvo.id}> ${menorDe(ctx, gid, alvo.id) ? 'respondeu ter menos de 18 anos e espera a equipe.' : 'ainda não fez a triagem.'}`, allowedMentions: { parse: [] } });
 }
 
@@ -174,7 +170,6 @@ module.exports = {
   ],
   async componente(i, ctx) {
     const [, acao, dono] = i.customId.split(':'); if (acao === 'enviar') return enviar(i, ctx);
-    if (acao === 'engano') { if (!ctx.ehStaff(i.member)) return i.reply({ content: 'Só a equipe pode liberar.', flags: 64 }); const t = await liberar(ctx, i, dono); await i.reply({ content: t, allowedMentions: { parse: [] }, ...(t.startsWith('✅') ? {} : { flags: 64 }) }); if (dono !== i.user.id) await i.message.edit({ components: [] }).catch(() => {}); return undefined; }
     if (acao === 'abrir') return dono === i.user.id ? abrir(i, ctx) : i.reply({ content: 'Este botão é de outra pessoa. Para a sua, use `/triagem`.', flags: 64 });
     if (acao === 'apagar') { await i.deferUpdate(); ctx.db.run('DELETE FROM recepcao_fichas WHERE guild = ? AND usuario = ?', i.guildId, i.user.id); await acertarCargos(ctx, i.member, null); return i.editReply({ content: '✅ Apaguei suas respostas e tirei os cargos da triagem. O aniversário, se você cadastrou, sai com `/aniversario remover`.', components: [] }); } return undefined;
   },
@@ -185,8 +180,6 @@ module.exports = {
     ctx.botaoTriagem = (m) => { const c = conf(ctx, m.guild.id); return !c.triagem || ligada(ctx, m.guild) || fichaDe(ctx, m.guild.id, m.id) || menorDe(ctx, m.guild.id, m.id) || !T.modal(c, null) ? null : botao(`abrir:${m.id}`, 'Fazer a triagem', ButtonStyle.Success); };
     // A verificação chama antes de dar o cargo. true: a pessoa fica na call, e quem tira é a recepção.
     ctx.receber = async (m) => { if (!ligada(ctx, m.guild) || ctx.desligado) return false; try { await chegou(ctx, m); return true; } catch (e) { console.error(`[${m.guild.name}] recepção: ${e.message}`); return false; } }; ctx.triagemEmRevisao = (gid, uid) => menorDe(ctx, gid, uid);
-    // Cumpriu o prazo do banimento por idade: volta podendo se verificar.
-    ctx.bus.on('banVencido', ({ guild, id, caso }) => { if (ctx.db.get("SELECT 1 AS x FROM casos WHERE guild = ? AND numero = ? AND (origem = 'menor de idade' OR motivo = 'Servidor só para maiores de 18 anos')", guild.id, caso)) ctx.db.run('DELETE FROM recepcao_revisar WHERE guild = ? AND usuario = ?', guild.id, id); });
     ctx.bus.on('idsTrocados', ({ guild, mapa }) => { const c = conf(ctx, guild.id); ctx.salvarCfg(guild.id, 'recepcao', { canal: mapa.get(c.canal) ?? c.canal, canalFichas: mapa.get(c.canalFichas) ?? c.canalFichas }); for (const [de, para] of mapa) ctx.db.run('UPDATE recepcao_cargos SET cargo = ? WHERE guild = ? AND cargo = ?', para, guild.id, de); });
   },
   async aoLigar(ctx) { // sobras de um desligamento no meio de um áudio
@@ -203,5 +196,5 @@ module.exports = {
     guildMemberRemove(ctx, m) { ctx.db.run('DELETE FROM recepcao_fichas WHERE guild = ? AND usuario = ?', m.guild.id, m.id); },
     async channelDelete(ctx, c) { const s = c.guild && salas.get(c.guild.id); if (s?.canal.id === c.id) { salas.delete(c.guild.id); clearInterval(s.rel); clearTimeout(s.t); s.voz?.sair(); } },
   },
-  tempos, salas, audioDe, acertarCargos,
+  tempos, salas, audioDe,
 };

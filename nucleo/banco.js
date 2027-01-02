@@ -15,18 +15,16 @@ CREATE TABLE IF NOT EXISTS quarentena_canais (guild TEXT, usuario TEXT, canal TE
 
 function abrirBanco(arquivo) {
   const sql = new DatabaseSync(arquivo);
-  // NORMAL: com WAL, não espera o disco a cada gravação. Faltando luz, podem sumir os últimos segundos, mas o banco não estraga.
-  sql.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;');
+  sql.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
   sql.exec(ESQUEMA);
   const cache = new Map();
   const prep = (q) => { if (!cache.has(q)) cache.set(q, sql.prepare(q)); return cache.get(q); };
-  let medida = null; const cron = (q, fn) => { if (!medida) return fn(); const t = performance.now(); try { return fn(); } finally { medida(q, performance.now() - t); } };
   return {
-    sql, aoMedir: (fn) => { medida = fn; },
+    sql,
     exec: (q) => sql.exec(q),
-    run: (q, ...p) => cron(q, () => prep(q).run(...p)),
-    get: (q, ...p) => cron(q, () => prep(q).get(...p)),
-    all: (q, ...p) => cron(q, () => prep(q).all(...p)),
+    run: (q, ...p) => prep(q).run(...p),
+    get: (q, ...p) => prep(q).get(...p),
+    all: (q, ...p) => prep(q).all(...p),
     iterar: (q, ...p) => sql.prepare(q).iterate(...p), // para tabelas grandes, sem carregar tudo
     transacao(fn) { sql.exec('BEGIN'); try { const r = fn(); sql.exec('COMMIT'); return r; } catch (e) { sql.exec('ROLLBACK'); throw e; } },
     fechar: () => { cache.clear(); sql.close(); },

@@ -304,12 +304,3 @@ test('/instalar liga as proteções e a definição é válida', async () => {
   const { criarBot } = require('../index.js'); const b = criarBot({ pasta: fs.mkdtempSync(path.join(os.tmpdir(), 'bot-')), tarefas: false });
   assert.ok(b.mods.mapa.has('entrada')); assert.equal(typeof b.ctx.panico.ligar, 'function'); await b.parar();
 });
-
-test('link no nome: conta nova de propaganda vai para a quarentena; conta antiga só gera aviso; nome comum passa', async () => {
-  const { linkNoNome, analisar } = E._teste; const q = (username, globalName, apelido) => Boolean(linkNoNome({ username, globalName }, apelido));
-  for (const x of ['tinder.com/@ccatscratchh', 'entre em discord.gg/abc', 'https://x.io', 'www.site', 'ganhe t.me/abc', 'onlyfans.com/ana', 'loja.com.br', 'ｔｉｎｄｅｒ.ｃｏｍ', 'tin\u200bder.com', 'bit.ly/3abc']) assert.ok(q('ana', x), x);
-  for (const x of ['tinder.comccatscratchh_70377', 'loja.com']) assert.ok(q(x, null), x); assert.ok(q('ana', 'Ana', 'site.net'));
-  for (const x of ['Ana', 'maria.gomes', 'Sr. Silva', 'ana.me', 'J.P.', 'node.js', 'pedro...net', 'Ana/Bia', 'a.b.c', '24/7', 'Dr.Comédia', 'joao.comeu', 'nome.legal', 'v1.2/beta', '<3 . <3', 'eu.sou.top']) assert.ok(!q(x, x), x);
-  const w = preparado({}); await entrar(w, 2, 'tinder.comccatscratchh_70377', { idade: 212_000, avatar: null, globalName: 'tinder.com/@ccatscratchh' }); const a = analisar(w.ctx, G, w.guild.members.cache.get(uid(2)).user); assert.ok(a.pontos >= 70 && a.podePunir); assert.ok(w.ctx.emQuarentena(G, uid(2)));
-  await entrar(w, 3, 'streamer', { globalName: 'meucanal.com' }); assert.ok(!w.ctx.emQuarentena(G, uid(3))); assert.match(alertas(w).at(-1).embeds[0].data.description, /Nome com link: "meucanal․com"/);
-});

@@ -2,7 +2,7 @@
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, AttachmentBuilder, PermissionFlagsBits: P } = require('discord.js');
 const { cortar } = require('../nucleo/util'); const K = require('../nucleo/cartao'); const { espera } = require('./boasvindas');
 
-const linha = (...c) => new ActionRowBuilder().addComponents(...c); const { pausa } = require('../nucleo/medidas');
+const linha = (...c) => new ActionRowBuilder().addComponents(...c); const pausa = (ms) => new Promise((ok) => { setTimeout(ok, ms).unref(); });
 const conf = (ctx, g) => ctx.cfg(g, 'chegada'); const linhaDe = (ctx, g, u) => ctx.db.get('SELECT * FROM chegada_membros WHERE guild = ? AND usuario = ?', g, u);
 const guardar = (ctx, g, u, canal, msg, fase) => ctx.db.run('INSERT OR REPLACE INTO chegada_membros VALUES (?, ?, ?, ?, ?)', g, u, canal ?? null, msg ?? null, fase);
 const mensagemDe = (guild, l) => (l?.msg ? guild.channels.cache.get(l.canal)?.messages : null);

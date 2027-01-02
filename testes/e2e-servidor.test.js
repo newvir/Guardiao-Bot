@@ -32,7 +32,7 @@ describe('modelos', () => {
     assert.equal([...g.channels.values()].filter((c) => c.name === 'geral').length, 2); await d.usarComando(admin, geral, 'canal desarquivar', { canal: canais[0] }); assert.ok(m.ve(ana, canais[0])); limpo(m);
   }));
   test('apagar: só o dono, com o nome certo; preserva equipe e verificação', usar({}, async (m) => {
-    const { d, g, admin, dono, geral, canais, ana } = m; await m.instalar(); await d.clicar(admin, await d.usarComando(admin, geral, 'verificacao configurar'), 'Aplicar'); const e = m.ctx.verif(g.id); const n = g.channels.size;
+    const { d, g, admin, dono, geral, canais, ana } = m; await m.instalar(); await d.clicar(admin, await d.usarComando(admin, geral, 'configurar'), 'Aplicar'); const e = m.ctx.verif(g.id); const n = g.channels.size;
     const ra = await abrirModelo(m, 'jogos', { atual: 'apagar' }); assert.match(ra.texto, /Só o dono/); assert.ok(!componentes(ra.mensagem).some((c) => c.label === 'Apagar e criar'));
     const r = await abrirModelo(m, 'jogos', { atual: 'apagar', u: dono }); assert.match(r.texto, /Mensagens não voltam/); const errado = await d.enviarModal(dono, await d.clicar(dono, r, 'Apagar e criar'), { v: 'outro' }); assert.match(errado.texto, /não confere/); assert.equal(g.channels.size, n);
     await d.enviarModal(dono, await d.clicar(dono, r, 'Apagar e criar'), { v: g.name }); await d.quieto(150);
@@ -55,7 +55,7 @@ describe('arquivar canais', () => {
 describe('servidor fechado', () => {
   for (const verif of [false, true]) test(`manutenção${verif ? ' com verificação +18' : ''}: só o aviso; reabrir devolve tudo, com reinício no meio`, usar({ antes: (d, g) => { const vip = d.criarCargo(g, { nome: 'VIP' }); return { vip, priv: d.criarCanal(g, { nome: 'priv', overwrites: [{ id: g.id, deny: ['ViewChannel'] }, { id: d.bot.id, type: 1, tipo: 1, allow: ['ViewChannel'] }, { id: vip.id, allow: ['ViewChannel'] }] }) }; } }, async (m) => {
     const { d, g, admin, ana, mod, geral, canais, vip, priv, dono, voz } = m; await m.instalar(); await d.darCargoComo(dono, g, ana, vip); m.cfg('geral', { cargosStaff: [m.cargoMod.id] });
-    if (verif) { await d.clicar(admin, await d.usarComando(admin, geral, 'verificacao configurar', { prazo: 1, acao: 'expulsar' }), 'Aplicar'); await d.darCargoComo(dono, g, ana, g.roles.get(m.ctx.verif(g.id).verificadoId)); await d.darCargoComo(dono, g, mod, g.roles.get(m.ctx.verif(g.id).verificadoId)); }
+    if (verif) { await d.clicar(admin, await d.usarComando(admin, geral, 'configurar', { prazo: 1, acao: 'expulsar' }), 'Aplicar'); await d.darCargoComo(dono, g, ana, g.roles.get(m.ctx.verif(g.id).verificadoId)); await d.darCargoComo(dono, g, mod, g.roles.get(m.ctx.verif(g.id).verificadoId)); }
     const antes = estado(g); await d.entrarVoz(g, ana, voz); const r = await d.usarComando(admin, geral, 'servidor manutencao', { mensagem: 'Já voltamos', duracao: '2h' }); assert.equal(estado(g), antes, 'mudou antes de confirmar');
     const f = await d.clicar(admin, r, 'Colocar em manutenção'); assert.match(f.texto, /Escondi/); assert.doesNotMatch(f.texto, /Continua visível/); const av = canalDe(g, 'manutenção');
     for (const c of g.channels.values()) assert.equal(m.ve(ana, c), c.id === av.id, `ana e ${c.name}`); assert.ok(m.ve(mod, canais[0])); assert.ok(!m.ve(mod, priv), 'equipe viu canal que não via'); assert.ok(m.ve(admin, geral)); assert.ok(!m.ve(ana, av, 'SendMessages')); assert.match(textoDe(d.msgsDe(av)[0]), /Já voltamos/); assert.ok(!g.voice_states?.has?.(ana.id));
@@ -90,6 +90,6 @@ describe('copiar cargos', () => {
     await d.clicar(admin, await d.usarComando(admin, geral, 'copiar-cargos', { de: rui, para: bel, deixar_igual: true }), 'Aplicar'); assert.deepEqual(cargos(bel), c.slice(0, 2).map((x) => x.id).sort());
     const p = m.pessoa('outroadmin', { cargos: [cargoAdmin] }); await d.quieto(); const x = await d.usarComando(admin, geral, 'copiar-cargos', { de: p, para: ana }); assert.match(x.texto, /igual ou maior que o seu cargo/); assert.match(x.texto, /nada para mudar/); assert.match((await d.usarComando(admin, geral, 'copiar-cargos', { de: ana, para: p, deixar_igual: true })).texto, /igual ou maior/);
     const y = await d.usarComando(dono, geral, 'copiar-cargos', { de: p, para: ana }); assert.match(y.texto, /🚨.*Administrador/); await d.clicar(dono, y, 'Aplicar'); assert.deepEqual(cargos(ana), [cargoAdmin.id]);
-    await d.clicar(admin, await d.usarComando(admin, geral, 'verificacao configurar'), 'Aplicar'); const vf = g.roles.get(m.ctx.verif(g.id).verificadoId); await d.darCargoComo(dono, g, rui, vf); assert.match((await d.usarComando(dono, geral, 'copiar-cargos', { de: rui, para: mod })).texto, /cada um precisa fazer a sua/);
+    await d.clicar(admin, await d.usarComando(admin, geral, 'configurar'), 'Aplicar'); const vf = g.roles.get(m.ctx.verif(g.id).verificadoId); await d.darCargoComo(dono, g, rui, vf); assert.match((await d.usarComando(dono, geral, 'copiar-cargos', { de: rui, para: mod })).texto, /cada um precisa fazer a sua/);
   }));
 });

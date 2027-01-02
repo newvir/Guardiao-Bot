@@ -1,5 +1,5 @@
 // Cargos no dia a dia: dar e tirar (com prazo), cargo automático ao entrar e menus em que cada um escolhe os seus.
-const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, RoleSelectMenuBuilder, UserSelectMenuBuilder, PermissionFlagsBits: P } = require('discord.js'); const { randomBytes } = require('node:crypto');
+const { SlashCommandBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, RoleSelectMenuBuilder, PermissionFlagsBits: P } = require('discord.js');
 const { MIN, DIA, cortar, lerDuracao, textoDuracao, quando } = require('../nucleo/util');
 const { problemaCargoSimples } = require('../nucleo/verificacao-regras');
 
@@ -16,7 +16,7 @@ function problemaEquipe(ctx, guild, r, autor, dar) {
   const v = ctx.verif(guild.id);
   if (r.id === guild.id || r.managed) return 'o Discord não deixa dar nem tirar esse cargo';
   if (r.id === ctx.cfg(guild.id, 'geral').cargoQuarentena) return 'use `/punir quarentena` ou `/perdoar quarentena`';
-  if (v && [v.verificadoId, v.limitadoId, v.botsId].includes(r.id)) return 'esse cargo pertence à verificação +18';
+  if (v && [v.verificadoId, v.limitadoId].includes(r.id)) return 'esse cargo pertence à verificação +18';
   if (!r.editable) return 'esse cargo está acima do meu';
   if (autor.id !== guild.ownerId && r.comparePositionTo(autor.roles.highest) >= 0) return 'esse cargo é igual ou maior que o seu';
   if (!dar) return null;
@@ -33,7 +33,6 @@ async function comandoCargo(i, ctx) {
     const l = ctx.db.all('SELECT * FROM cargos_temporarios WHERE guild = ? ORDER BY expira_em LIMIT 40', guild.id);
     return i.editReply({ embeds: [ctx.embed('Cargos com prazo', l.map((x) => `<@&${x.cargo}> de <@${x.usuario}> sai ${quando(x.expira_em, 'R')}`).join('\n') || 'Nenhum agora. Crie com `/cargo dar` e a opção `duracao`.')], ...semPing });
   }
-  if (sub === 'varios') return comecarVarios(i, ctx);
   const dar = sub === 'dar'; const u = i.options.getUser('usuario'); const r = guild.roles.cache.get(i.options.getRole('cargo').id);
   const m = await guild.members.fetch(u.id).catch(() => null); if (!m) throw new Error('Essa pessoa não está no servidor.');
   const problema = problemaEquipe(ctx, guild, r, i.member, dar)
@@ -53,30 +52,6 @@ async function comandoCargo(i, ctx) {
   const prazo = dar && ms ? ` por ${textoDuracao(ms)} (sai ${quando(ctx.agora() + ms, 'R')})` : '';
   await ctx.log(guild, dar ? 'Cargo dado' : 'Cargo retirado', `**Pessoa:** <@${m.id}> (\`${m.id}\`)\n**Cargo:** ${r}${prazo}\n**Por:** <@${i.user.id}>${motivo ? `\n**Motivo:** ${motivo}` : ''}`);
   return i.editReply({ content: dar ? `✅ <@${m.id}> ${tinha ? 'já tinha' : 'recebeu'} ${r}${prazo || (tinha ? ', agora sem prazo' : '')}.` : `✅ Tirei ${r} de <@${m.id}>.`, ...semPing });
-}
-// ---- várias pessoas de uma vez ----
-const varios = new Map();
-async function alvosVarios(ctx, guild, autor, s) {
-  if (!await ctx.backup.garantirMembros(guild)) throw new Error('Não consegui carregar os membros. Tente de novo em um minuto.'); const r = guild.roles.cache.get(s.cargo); if (!r) throw new Error('O cargo não existe mais.'); const p = problemaEquipe(ctx, guild, r, autor, s.dar); if (p) throw new Error(`Não foi possível: ${p}.`);
-  const base = s.pessoas ? s.pessoas.map((id) => guild.members.cache.get(id)).filter(Boolean) : [...guild.members.cache.values()].filter((m) => !m.user.bot && (!s.com || m.roles.cache.has(s.com))); const dono = autor.id === guild.ownerId; const vao = []; let ja = 0; let fora = 0;
-  for (const m of base) if (m.roles.cache.has(r.id) === s.dar) ja++; else if (ctx.emQuarentena(guild.id, m.id) || (!dono && m.id !== autor.id && (m.id === guild.ownerId || m.roles.highest.comparePositionTo(autor.roles.highest) >= 0))) fora++; else vao.push(m); return { r, vao, ja, fora };
-}
-const telaPessoas = (id, s) => ({ content: `Quem ${s.dar ? 'recebe' : 'perde'} <@&${s.cargo}>? Escolha até 25 pessoas.`, embeds: [], ...semPing, components: [linha(new UserSelectMenuBuilder().setCustomId(`cg:vp:${id}`).setPlaceholder('Pessoas').setMinValues(1).setMaxValues(25))] });
-async function telaVarios(ctx, i, id, s) {
-  const { r, vao, ja, fora } = await alvosVarios(ctx, i.guild, i.member, s); s.n = vao.length; const poder = s.dar && PODER.some((p) => r.permissions.has(P[p], false));
-  return { content: `**${s.dar ? 'Dar' : 'Tirar'}** ${r} ${s.dar ? 'para' : 'de'} **${vao.length} ${vao.length === 1 ? 'pessoa' : 'pessoas'}**${vao.length && vao.length <= 25 ? `: ${vao.map((m) => `${m}`).join(' ')}` : ''}.${ja ? `\n${ja} já ${s.dar ? 'têm' : 'não têm'} o cargo.` : ''}${fora ? `\n${fora} ficam de fora: em quarentena, ou com cargo igual ou maior que o seu.` : ''}${poder ? '\n🚨 **Esse cargo dá poder de moderação.** Confira a lista.' : ''}${vao.length > 200 ? '\nVai demorar alguns minutos.' : ''}`, embeds: [], ...semPing, components: [linha(new ButtonBuilder().setCustomId(`cg:vv:${id}`).setLabel(s.dar ? 'Dar' : 'Tirar').setStyle(s.dar ? ButtonStyle.Success : ButtonStyle.Danger).setDisabled(!vao.length), new ButtonBuilder().setCustomId(`cg:vx:${id}`).setLabel('Cancelar').setStyle(ButtonStyle.Secondary))] };
-}
-async function comecarVarios(i, ctx) {
-  const com = i.options.getRole('com_cargo')?.id ?? null; const todos = i.options.getBoolean('todos') ?? false; const s = { autor: i.user.id, guild: i.guildId, cargo: i.options.getRole('cargo').id, dar: i.options.getString('acao') === 'dar', com: com === i.guildId ? null : com, pessoas: com || todos ? null : [] }; const id = randomBytes(5).toString('hex'); varios.set(id, s); setTimeout(() => varios.delete(id), 14 * MIN).unref();
-  const r = i.guild.roles.cache.get(s.cargo); const p = problemaEquipe(ctx, i.guild, r, i.member, s.dar); if (p) throw new Error(`Não foi possível: ${p}.`); return i.editReply(s.pessoas ? telaPessoas(id, s) : await telaVarios(ctx, i, id, s));
-}
-async function componenteVarios(i, ctx, acao, id) {
-  const s = varios.get(id); if (s && s.autor !== i.user.id) return i.reply({ content: 'Só quem usou o comando.', flags: 64 }); if (!s || s.guild !== i.guildId) return i.update({ content: 'Esta tela expirou. Use `/cargo varios` de novo.', components: [] }); if (!ctx.ehStaff(i.member) || !i.memberPermissions.has(P.ManageRoles)) return i.reply({ content: 'Você precisa da permissão **Gerenciar cargos**.', flags: 64 });
-  if (acao === 'vx') { varios.delete(id); return i.update({ content: 'Cancelado. Nada mudou.', components: [] }); } if (acao === 'vp') { s.pessoas = i.values; await i.deferUpdate(); return i.editReply(await telaVarios(ctx, i, id, s)); }
-  varios.delete(id); await i.update({ content: 'Trabalhando…', components: [], ...semPing }); const { r, vao } = await alvosVarios(ctx, i.guild, i.member, s); let n = 0; let falhou = 0;
-  if (vao.length > s.n) return i.editReply('Entrou mais gente na lista desde a prévia. Use `/cargo varios` de novo.');
-  for (const [k, m] of vao.entries()) { if (k % 20 === 19) await i.editReply(`Trabalhando… ${k + 1} de ${vao.length}`).catch(() => {}); if (ctx.emQuarentena(i.guildId, m.id)) { falhou++; continue; } await (s.dar ? m.roles.add(r, `Em lote: ${i.user.tag}`) : m.roles.remove(r, `Em lote: ${i.user.tag}`)).then(() => { n++; }, () => { falhou++; }); }
-  await ctx.log(i.guild, s.dar ? 'Cargo dado a várias pessoas' : 'Cargo tirado de várias pessoas', `**Cargo:** ${r}\n**Pessoas:** ${n}\n**Por:** <@${i.user.id}>`); return i.editReply({ content: `✅ ${n} ${n === 1 ? 'pessoa' : 'pessoas'} ${s.dar ? 'com' : 'sem'} ${r}.${falhou ? ` ⚠️ Falhei com ${falhou}.` : ''}`, ...semPing }).catch(() => {});
 }
 async function vencerCargos(ctx) {
   for (const x of ctx.db.all('SELECT * FROM cargos_temporarios WHERE expira_em <= ?', ctx.agora())) {
@@ -103,7 +78,7 @@ async function vencerCargos(ctx) {
 const avisados = new Set();
 async function darAutomaticos(ctx, m) {
   const { guild } = m; const chave = m.user.bot ? 'autoBots' : 'autoPessoas'; if (!ctx.cfg(guild.id, 'cargos')[chave].length) return;
-  await require('../nucleo/medidas').pausa(espera.ms);
+  await new Promise((ok) => { setTimeout(ok, espera.ms).unref(); });
   const atual = guild.members.cache.get(m.id);
   // pending = ainda não aceitou as regras do servidor. Dar um cargo antes pularia essa etapa.
   if (ctx.desligado || !atual || atual.pending || ctx.emQuarentena(guild.id, m.id)) return;
@@ -180,7 +155,7 @@ async function comandoMenu(i, ctx) {
   return i.editReply({ content: sub === 'editar' ? `**${menu.titulo}**: marque os cargos que devem ficar no menu.` : 'Agora escolha os cargos, até 25. O menu é publicado neste canal assim que você confirmar.', components: [seletor(menu)] });
 }
 async function componenteCargos(i, ctx) {
-  const [, acao, id] = i.customId.split(':'); const { guild } = i; if (['vp', 'vv', 'vx'].includes(acao)) return componenteVarios(i, ctx, acao, id);
+  const [, acao, id] = i.customId.split(':'); const { guild } = i;
   if (acao === 'cargos') {
     if (!i.memberPermissions.has(P.Administrator)) return i.reply({ content: 'Só administradores.', flags: 64 });
     await i.deferUpdate(); const menu = lerMenu(ctx, guild.id, id); if (!menu) return i.editReply({ content: 'Esse menu não existe mais.', components: [] });
@@ -224,7 +199,6 @@ CREATE TABLE IF NOT EXISTS cargos_menus (id INTEGER PRIMARY KEY AUTOINCREMENT, g
     { dados: cmd('cargo', 'Dá ou tira um cargo de alguém, com prazo se quiser')
       .addSubcommand((s) => s.setName('dar').setDescription('Dá um cargo').addUserOption(oUsuario).addRoleOption(oCargo).addStringOption((o) => o.setName('duracao').setDescription('Sai sozinho depois. Ex.: 2h, 7d, 1mes. Vazio = sem prazo').setMaxLength(20)).addStringOption(oMotivo))
       .addSubcommand((s) => s.setName('tirar').setDescription('Tira um cargo').addUserOption(oUsuario).addRoleOption(oCargo).addStringOption(oMotivo))
-      .addSubcommand((s) => s.setName('varios').setDescription('Dá ou tira um cargo de várias pessoas, com prévia').addRoleOption((o) => o.setName('cargo').setDescription('Qual cargo').setRequired(true)).addStringOption((o) => o.setName('acao').setDescription('Dar ou tirar').setRequired(true).addChoices({ name: 'Dar', value: 'dar' }, { name: 'Tirar', value: 'tirar' })).addRoleOption((o) => o.setName('com_cargo').setDescription('Todos que têm este cargo (vazio: escolher as pessoas)')).addBooleanOption((o) => o.setName('todos').setDescription('Todos os membros')))
       .addSubcommand((s) => s.setName('temporarios').setDescription('Mostra os cargos com prazo')), permissao: 'staff', executar: comandoCargo },
     { dados: cmd('cargo-automatico', 'Cargos que todos recebem ao entrar')
       .addSubcommand((s) => s.setName('adicionar').setDescription('Passa a dar um cargo a quem entrar').addRoleOption(oCargo).addStringOption((o) => o.setName('para').setDescription('Sem escolher: pessoas').addChoices({ name: 'Pessoas', value: 'pessoas' }, { name: 'Bots', value: 'bots' })))
@@ -262,5 +236,5 @@ CREATE TABLE IF NOT EXISTS cargos_menus (id INTEGER PRIMARY KEY AUTOINCREMENT, g
       for (const x of ctx.db.all('SELECT id, canal, cargos FROM cargos_menus WHERE guild = ?', guild.id)) ctx.db.run('UPDATE cargos_menus SET canal = ?, cargos = ? WHERE id = ?', t(x.canal), JSON.stringify(JSON.parse(x.cargos).map(t)), x.id);
     });
   },
-  espera, vencerCargos, problemaLivre, problemaEquipe,
+  espera, vencerCargos,
 };

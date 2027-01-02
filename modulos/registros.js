@@ -91,7 +91,7 @@ async function aoMudarPerfil(ctx, antes, depois) {
   const texto = [`**Pessoa:** <@${depois.id}> (\`${depois.id}\`)`, ...nomes.map(([k, a, b]) => `**${k}:** ${semLink(a ?? '—')} → ${semLink(b ?? '—')}`), ...(foto ? [depois.avatar ? (png ? '**Foto:** antes e depois' : `**Foto:** [nova](${depois.displayAvatarURL({ size: 512 })})`) : '**Foto:** removida'] : [])].join('\n');
   for (const g of onde.values()) publicar(ctx, g, 'perfis', foto && nomes.length ? 'Foto e nome mudados' : foto ? 'Foto de perfil mudada' : 'Nome mudado', texto, 'info', png ? new AttachmentBuilder(png, { name: nome }) : null, png ? nome : null);
 }
-const dormir = () => require('../nucleo/medidas').pausa(espera.ms);
+const dormir = () => new Promise((r) => { setTimeout(r, espera.ms).unref?.(); });
 
 async function aoApagar(ctx, m) {
   const guild = m.guild ?? ctx.client.guilds.cache.get(m.guildId);
@@ -215,9 +215,7 @@ async function importar(ctx, guild, maxPaginas = 10) {
     const r = await guild.fetchAuditLogs({ limit: 100, ...(ultimo ? { after: cursor } : cursor ? { before: cursor } : {}) });
     const lote = [...r.entries.values()].sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
     if (!lote.length) break;
-    ctx.db.transacao(() => { for (const e of lote) if (guardar(ctx, guild, e)) { n++;
-      // Baniram ou desbaniram à mão com o bot desligado: o prazo antigo do bot não vale mais.
-      if ([A.MemberBanAdd, A.MemberBanRemove].includes(e.action) && e.executorId !== guild.client.user.id) ctx.db.run("DELETE FROM temporarias WHERE guild = ? AND usuario = ? AND tipo = 'ban' AND (SELECT criado_em FROM casos WHERE guild = temporarias.guild AND numero = temporarias.caso) < ?", guild.id, e.targetId, e.createdTimestamp); } });
+    ctx.db.transacao(() => { for (const e of lote) if (guardar(ctx, guild, e)) n++; });
     cursor = ultimo ? lote.at(-1).id : lote[0].id;
     if (lote.length < 100) break;
   }

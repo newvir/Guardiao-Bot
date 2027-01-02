@@ -219,7 +219,7 @@ class DiscordFalso {
       const pedacos = []; for await (const p of req) pedacos.push(p);
       const bruto = Buffer.concat(pedacos);
       if (!u.pathname.startsWith('/api')) {
-        const a = /^\/(avatars|emojis)\//.test(u.pathname) || parseInt(u.searchParams.get('ex') ?? '0', 16) * 1000 > this.agora() ? this.arquivos.get(u.pathname) : null;
+        const a = u.pathname.startsWith('/avatars/') || parseInt(u.searchParams.get('ex') ?? '0', 16) * 1000 > this.agora() ? this.arquivos.get(u.pathname) : null;
         res.writeHead(a ? 200 : 404, { 'content-type': a?.tipo ?? 'text/plain', 'content-length': a?.dados.length ?? 0 }); res.end(a?.dados); return;
       }
       const rota = u.pathname.replace(/^\/api(\/v\d+)?/, '');
@@ -236,7 +236,7 @@ class DiscordFalso {
         } else if (bruto.length) { try { corpo = JSON.parse(bruto); } catch { falha(400, 50109, 'The request body contains invalid JSON.'); } }
         if (this.latencia) await new Promise((ok) => setTimeout(ok, this.latencia)); // d.latencia: ms por requisição
         reg.corpo = corpo; reg.arquivos = arquivos.map((a) => a.nome);
-        const f = this.falhas.find((x) => (!x.metodo || x.metodo === req.method) && x.rota.test(rota) && (!x.se || x.se(corpo)));
+        const f = this.falhas.find((x) => (!x.metodo || x.metodo === req.method) && x.rota.test(rota));
         if (f) {
           if (--f.vezes <= 0) this.falhas.splice(this.falhas.indexOf(f), 1);
           if (f.status === 429) { responder(429, { message: 'You are being rate limited.', retry_after: f.retryAfter ?? 0.05, global: false }, { 'retry-after': String(f.retryAfter ?? 0.05), 'x-ratelimit-scope': 'user' }); return; }

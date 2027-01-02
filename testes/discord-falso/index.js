@@ -6,7 +6,7 @@ const { DiscordFalso, ErroUsuario, textoDe, componentes } = require('./acoes');
 const { P } = require('./permissoes');
 
 // As mesmas que o /instalar pede (NECESSARIAS em modulos/geral.js): se faltar alguma lá, os testes quebram aqui.
-const BOT_PERMS = ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles', 'ReadMessageHistory', 'AddReactions', 'MentionEveryone', 'ManageRoles', 'ManageChannels', 'ManageGuild', 'ManageMessages', 'ManageThreads', 'ManageWebhooks', 'ViewAuditLog', 'CreatePublicThreads', 'CreatePrivateThreads', 'SendMessagesInThreads', 'CreateInstantInvite', 'KickMembers', 'BanMembers', 'ModerateMembers', 'Connect', 'Speak', 'MoveMembers', 'MuteMembers', 'ManageNicknames', 'UseExternalApps', 'CreateGuildExpressions', 'ManageGuildExpressions'].reduce((a, n) => a | P[n], 0n);
+const BOT_PERMS = ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles', 'ReadMessageHistory', 'AddReactions', 'MentionEveryone', 'ManageRoles', 'ManageChannels', 'ManageGuild', 'ManageMessages', 'ManageThreads', 'ManageWebhooks', 'ViewAuditLog', 'CreatePublicThreads', 'CreatePrivateThreads', 'SendMessagesInThreads', 'CreateInstantInvite', 'KickMembers', 'BanMembers', 'ModerateMembers', 'Connect', 'Speak', 'MoveMembers', 'MuteMembers', 'ManageNicknames', 'UseExternalApps', 'CreateGuildExpressions'].reduce((a, n) => a | P[n], 0n);
 
 // Só alguns módulos: copia o projeto para uma pasta temporária. Útil enquanto outro módulo está quebrado.
 function projeto(lista) {
@@ -48,7 +48,7 @@ async function montar({ servidor = {}, guild = {}, antes, pasta = fs.mkdtempSync
     await m.bot.client.login(d.token); await pronto; await d.quieto();
   };
   // Executa as tarefas periódicas uma vez (os relógios reais ficam desligados).
-  m.rodarTarefas = async () => { await m.ctx.varrerTemporarias(); for (const x of m.bot.mods.mapa.values()) for (const t of x.tarefas ?? []) await t.fn(m.ctx.travas?.paraTarefa(x.nome) ?? m.ctx); await d.quieto(); };
+  m.rodarTarefas = async () => { await m.ctx.varrerTemporarias(); for (const x of m.bot.mods.mapa.values()) for (const t of x.tarefas ?? []) await t.fn(m.ctx); await d.quieto(); };
   m.reiniciar = async () => { await m.bot.parar(); await m.ligarBot(); };
   // Erros que o bot escreveu no console: exceções não tratadas em eventos e interações.
   m.errosDoBot = () => saida.filter((x) => x.k === 'error').map((x) => x.a.map((y) => y?.stack ?? String(y)).join(' '));

@@ -337,7 +337,6 @@ async function expulsarPorGolpe(ctx, guild, uid, cfg, motivo, porLink) {
 }
 async function agirGolpe(ctx, guild, uid, cfg, grupo, canais) {
   const e = estado(ctx); const k = `${guild.id}:${uid}`;
-  ctx.bus.emit('ataque', { guild, ataque: 'golpe', quem: uid, sinais: [`Mesma mensagem em ${canais} canais`] });
   const surto = { pendente: true, amostras: grupo.slice(-10), ate: Infinity };
   guardar(e.surtos, k, surto, 5000); // síncrono: as próximas mensagens já encontram a trava
   for (const m of grupo) guardar(e.punidas, m.id, ctx.agora(), 5000);
@@ -474,7 +473,6 @@ function distribuido(ctx, guild, uid, item, cfg) {
     v.visto = ctx.agora(); guardar(v.quem, uid, item.t, 100); guardar(g.conteudos, c, v, 2000);
     const quem = [...v.quem].filter(([, t]) => Math.abs(item.t - t) <= MIN).map(([id]) => id);
     if (quem.length < lim || !umaVez(ctx, `dist:${guild.id}`, 10 * MIN)) continue;
-    ctx.bus.emit('ataque', { guild, ataque: 'spam', sinais: [`${quem.length} contas postaram o mesmo`] });
     return (async () => {
       let extra = '';
       if (cfg.distribuido === 'agir') {
@@ -847,5 +845,5 @@ CREATE TABLE IF NOT EXISTS antispam_correcoes (id INTEGER PRIMARY KEY, guild TEX
       if (temEveryone(texto)) return 'marca todo mundo'; return (await analisarTexto(ctx, guild, texto, cfg)).find((v) => v.modo === 'agir' || v.regra === 'linksGolpe')?.motivo ?? null;
     };
   },
-  _teste: { conhecido: (l) => COMUNS.has(l.reg) || DISCORD.has(l.reg) || STEAM.has(l.reg) || INOCENTES.has(l.reg) || GIFS.has(l.reg), textoDe, anexosDe, apagar, tratar, estado, estadoGuild, limparMemoria, acharLinks, linkGolpe, avaliarHost, acharConvites, palavraProibida, assinarTexto, parecidas, estilo, temEveryone, lerOpcoes, ESCALADA, LIMITES, auditar, corrigir, desfazer, ultimaCorrecao, marca, textoGolpe },
+  _teste: { tratar, estado, estadoGuild, limparMemoria, acharLinks, linkGolpe, avaliarHost, acharConvites, palavraProibida, assinarTexto, parecidas, estilo, temEveryone, lerOpcoes, ESCALADA, LIMITES, auditar, corrigir, desfazer, ultimaCorrecao, marca, textoGolpe },
 };

@@ -357,16 +357,6 @@ async function corrigirApelidos(i, ctx, lista) {
   });
 }
 
-// ---- punidos agora ----
-function telaPunidos(ctx, guild, pg) {
-  const t = ctx.agora(); const l = new Map(); const por = (id, tipo, ate, caso) => { const k = `${id}:${tipo}`; if (!l.has(k)) l.set(k, { id, tipo, ate, caso: caso && ctx.db.get('SELECT numero, motivo, autor FROM casos WHERE guild = ? AND numero = ?', guild.id, caso) }); };
-  for (const x of ctx.db.all('SELECT * FROM temporarias WHERE guild = ? AND (expira_em IS NULL OR expira_em > ?)', guild.id, t)) por(x.usuario, x.tipo, x.expira_em, x.caso);
-  for (const m of guild.members.cache.values()) if (m.communicationDisabledUntilTimestamp > t) por(m.id, 'timeout', m.communicationDisabledUntilTimestamp, null);
-  for (const x of ctx.db.all('SELECT usuario FROM quarentenas WHERE guild = ?', guild.id)) por(x.usuario, 'quarentena', null, ctx.db.get("SELECT MAX(numero) AS n FROM casos WHERE guild = ? AND usuario = ? AND tipo = 'quarentena'", guild.id, x.usuario)?.n);
-  const todos = [...l.values()].sort((a, b) => (a.ate ?? Infinity) - (b.ate ?? Infinity)); const paginas = Math.max(1, Math.ceil(todos.length / 12)); const p = Math.min(Math.max(0, pg), paginas - 1);
-  const texto = todos.slice(p * 12, p * 12 + 12).map((x) => `**${ctx.NOME_TIPO[x.tipo] ?? x.tipo}** · <@${x.id}> · ${x.ate ? `até ${quando(x.ate, 'R')}` : x.tipo === 'quarentena' ? 'até a equipe decidir' : 'sem prazo'}\n-# ${x.caso ? `Caso #${x.caso.numero}, por <@${x.caso.autor}>: ${cortar(x.caso.motivo.replaceAll('\n', ' '), 90)}` : 'Feito fora do bot'}`).join('\n');
-  return { content: '', ...semPing, embeds: [ctx.embed(`Punidos agora: ${todos.length}`, `${texto || 'Ninguém está punido agora.'}\n\n-# Banidos sem prazo ficam em \`/banidos\`. Para retirar, use \`/perdoar\`.${paginas > 1 ? ` Página ${p + 1} de ${paginas}.` : ''}`)], components: paginas > 1 ? [linha(botao(`mo:pg:${p - 1}`, '◀').setDisabled(!p), botao(`mo:pg:${p + 1}`, '▶').setDisabled(p === paginas - 1))] : [] };
-}
 // ---- banidos ----
 async function comandoBanidos(i, ctx) {
   exigir(ctx, i.member, 'BanMembers'); const busca = i.options.getString('buscar')?.trim().toLowerCase(); const todos = []; let after;
@@ -407,11 +397,10 @@ async function comandoVoz(i, ctx) {
   const registrar = (t, l) => ctx.log(guild, t, `${l}\n**Por:** <@${i.user.id}>${motivo ? `\n**Motivo:** ${motivo}` : ''}`);
   if (sub === 'mover-todos') {
     const de = i.options.getChannel('de'); if (de.id === destino.id) throw new Error('Escolha duas salas diferentes.'); exigir(ctx, i.member, perm, de);
-    const acima = (m) => m.id !== i.user.id && i.user.id !== guild.ownerId && (m.id === guild.ownerId || m.roles.highest.comparePositionTo(i.member.roles.highest) >= 0);
-    const todos = [...de.members.values()]; if (!todos.length) return i.editReply(`Não há ninguém em ${de}.`); const gente = todos.filter((m) => !acima(m)); const ficam = todos.length - gente.length; let n = 0; let falhas = 0;
+    const gente = [...de.members.values()]; if (!gente.length) return i.editReply(`Não há ninguém em ${de}.`); let n = 0; let falhas = 0;
     for (const m of gente) await m.voice.setChannel(destino, razao).then(() => { n++; }, () => { falhas++; });
     if (n) await registrar('Sala de voz movida', `**De:** ${de}\n**Para:** ${destino}\n**Pessoas:** ${n}`);
-    return i.editReply(`✅ ${n} ${n === 1 ? 'pessoa movida' : 'pessoas movidas'} para ${destino}.${ficam ? ` ${ficam} ${ficam === 1 ? 'ficou' : 'ficaram'}: cargo igual ou maior que o seu.` : ''}${falhas ? ` ⚠️ Falhei com ${falhas}.` : ''}`);
+    return i.editReply(`✅ ${n} ${n === 1 ? 'pessoa movida' : 'pessoas movidas'} para ${destino}.${falhas ? ` ⚠️ Falhei com ${falhas}.` : ''}`);
   }
   const m = i.options.getMember('usuario'); if (!m) throw new Error('Essa pessoa não está no servidor.'); const atual = m.voice?.channel; if (!atual) throw new Error('Essa pessoa não está em nenhuma sala de voz.');
   exigir(ctx, i.member, perm, atual);
@@ -452,17 +441,17 @@ function planoTranca(ctx, canal) {
   }
   return alvos.map((a) => { const o = cache.get(a.id); return { ...a, existia: Boolean(o), antes: Object.fromEntries(Object.keys(a.mudar).map((p) => [p, o?.allow.has(P[p]) ? true : o?.deny.has(P[p]) ? false : null])) }; });
 }
-async function trancarCanal(ctx, canal, motivo, autorId, ate = null) {
+async function trancarCanal(ctx, canal, motivo, autorId) {
   const alvos = planoTranca(ctx, canal);
   // Salva antes de mexer: se o bot cair no meio, /destrancar ainda restaura.
-  if (!ctx.db.run('INSERT INTO moderacao_trancas (guild, canal, estado, motivo, autor, criado_em, ate) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING', canal.guild.id, canal.id, JSON.stringify(alvos), motivo, autorId, ctx.agora(), ate).changes) { if (ate) ctx.db.run('UPDATE moderacao_trancas SET ate = ? WHERE guild = ? AND canal = ?', ate, canal.guild.id, canal.id); return false; }
+  if (!ctx.db.run('INSERT INTO moderacao_trancas VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING', canal.guild.id, canal.id, JSON.stringify(alvos), motivo, autorId, ctx.agora()).changes) return false;
   try {
     for (const a of alvos) await canal.permissionOverwrites.edit(a.id, a.mudar, { type: a.type, reason: cortar(`Trancado: ${motivo}`, 480) });
   } catch (e) {
     await destrancarCanal(ctx, canal, 'Falha ao trancar').catch(() => {});
     throw e;
   }
-  if (ctx.cfg(canal.guild.id, 'moderacao').avisoTranca && canal.isTextBased?.()) await canal.send({ embeds: [ctx.embed('🔒 Canal trancado', `A equipe pausou este canal por enquanto.\n**Motivo:** ${motivo}${ate ? `\n**Volta:** ${quando(ate, 'R')}` : ''}`, 'aviso')], ...semPing }).catch(() => {});
+  if (ctx.cfg(canal.guild.id, 'moderacao').avisoTranca && canal.isTextBased?.()) await canal.send({ embeds: [ctx.embed('🔒 Canal trancado', `A equipe pausou este canal por enquanto.\n**Motivo:** ${motivo}`, 'aviso')], ...semPing }).catch(() => {});
   return true;
 }
 async function destrancarCanal(ctx, canal, motivo, avisar = false) {
@@ -487,16 +476,7 @@ async function destrancarCanal(ctx, canal, motivo, avisar = false) {
   return true;
 }
 const estaTrancado = (ctx, c) => Boolean(ctx.db.get('SELECT 1 AS x FROM moderacao_trancas WHERE guild = ? AND canal = ?', c.guild.id, c.id));
-const prazoTranca = (ctx, txt) => { const ms = duracaoOpcional(txt); if (ms && (ms < MIN || ms > 90 * DIA)) throw new Error('A duração vai de 1 minuto a 90 dias.'); return ms ? ctx.agora() + ms : null; };
-// Abre no prazo. Se não der (outra operação, manutenção, pânico), tenta de novo no minuto seguinte.
-async function vencerTrancas(ctx) {
-  for (const { guild: g } of ctx.db.all('SELECT DISTINCT guild FROM moderacao_trancas WHERE ate <= ?', ctx.agora())) {
-    const guild = ctx.client.guilds.cache.get(g); if (!guild?.available || ctx.ocupado(g) || ctx.fechado?.(g) || (ctx.panico?.ativo(g) && ctx.cfg(g, 'entrada').panicoCanais === 'bloquear')) continue; const abriu = [];
-    await ctx.comTrava(g, 'fim da tranca', async () => { for (const { canal } of ctx.db.all('SELECT canal FROM moderacao_trancas WHERE guild = ? AND ate <= ?', g, ctx.agora())) { const c = guild.channels.cache.get(canal); if (!c) { ctx.db.run('DELETE FROM moderacao_trancas WHERE guild = ? AND canal = ?', g, canal); continue; } try { await destrancarCanal(ctx, c, 'Fim do prazo', true); abriu.push(`${c}`); } catch (e) { ctx.db.run('UPDATE moderacao_trancas SET ate = NULL WHERE guild = ? AND canal = ?', g, canal); await ctx.alertar(guild, 'Canal não destrancou no prazo', `${c}: ${e.message}. Use \`/destrancar canal\`.`); } } });
-    if (abriu.length) await ctx.log(guild, 'Canais destrancados', `**Fim do prazo:** ${cortar(abriu.join(' '), 1500)}`, 'ok');
-  }
-}
-async function trancarVarios(i, ctx, canais, abrir, motivo, onde, ate = null) {
+async function trancarVarios(i, ctx, canais, abrir, motivo, onde) {
   if (!i.guild.members.me.permissions.has([P.ManageChannels, P.ManageRoles])) throw new Error('Preciso das permissões Gerenciar canais e Gerenciar cargos.');
   // O pânico guarda e restaura as mesmas permissões: misturar os dois deixaria canais presos.
   if (ctx.panico?.ativo?.(i.guildId) && ctx.cfg(i.guildId, 'entrada').panicoCanais === 'bloquear') throw new Error('O modo pânico está ligado e já controla os canais. Desligue-o antes.');
@@ -504,32 +484,31 @@ async function trancarVarios(i, ctx, canais, abrir, motivo, onde, ate = null) {
     let feitos = 0; let ja = 0; const falhas = []; let pulados = 0;
     for (const c of canais) {
       if (!abrir && naoTrancar(ctx, c)) { pulados++; continue; }
-      try { if (abrir ? await destrancarCanal(ctx, c, motivo, true) : await trancarCanal(ctx, c, motivo, i.user.id, ate)) feitos++; else ja++; } catch (e) { falhas.push(`${c}: ${e.message}`); }
+      try { if (abrir ? await destrancarCanal(ctx, c, motivo, true) : await trancarCanal(ctx, c, motivo, i.user.id)) feitos++; else ja++; } catch (e) { falhas.push(`${c}: ${e.message}`); }
     }
     if (feitos) await ctx.log(i.guild, abrir ? 'Canais destrancados' : 'Canais trancados', `**Onde:** ${onde}\n**Por:** <@${i.user.id}>\n**Canais:** ${feitos}\n**Motivo:** ${motivo}`, abrir ? 'ok' : 'aviso');
     return i.editReply({ embeds: [], components: [], ...semPing, content: cortar([`${abrir ? '🔓' : '🔒'} ${feitos} ${feitos === 1 ? 'canal' : 'canais'} ${abrir ? 'com as permissões de antes' : feitos === 1 ? 'trancado' : 'trancados'}.`,
-      ja && `${ja} já ${ja === 1 ? 'estava' : 'estavam'} ${abrir ? 'sem tranca' : ja === 1 ? 'trancado' : 'trancados'}.`, pulados && `${pulados} pulados (verificação ou equipe).`, falhas.length && `⚠️ Falhas em ${falhas.length}: ${falhas.slice(0, 5).join('; ')}. Tente de novo.`, !abrir && (feitos || ja) && (ate ? `Reabre sozinho ${quando(ate, 'R')}.` : 'Use /destrancar para voltar ao normal.')].filter(Boolean).join('\n'), 1900) });
+      ja && `${ja} já ${ja === 1 ? 'estava' : 'estavam'} ${abrir ? 'sem tranca' : ja === 1 ? 'trancado' : 'trancados'}.`, pulados && `${pulados} pulados (verificação ou equipe).`, falhas.length && `⚠️ Falhas em ${falhas.length}: ${falhas.slice(0, 5).join('; ')}. Tente de novo.`, !abrir && feitos && 'Use /destrancar para voltar ao normal.'].filter(Boolean).join('\n'), 1900) });
   });
 }
 async function comandoTranca(i, ctx, abrir) {
   const sub = i.options.getSubcommand();
-  if (sub === 'lista') { const l = ctx.db.all('SELECT * FROM moderacao_trancas WHERE guild = ? ORDER BY ate IS NULL, ate, criado_em', i.guildId).filter((x) => i.guild.channels.cache.has(x.canal)); return i.editReply({ embeds: [ctx.embed(`Canais trancados: ${l.length}`, l.slice(0, 25).map((x) => `<#${x.canal}> · por <@${x.autor}> ${quando(x.criado_em, 'R')} · ${x.ate ? `reabre ${quando(x.ate, 'R')}` : 'sem prazo'}\n-# ${cortar(x.motivo, 120)}`).join('\n') + (l.length > 25 ? `\ne mais ${l.length - 25}` : '') || 'Nenhum canal trancado.')], ...semPing }); }
-  const motivo = abrir ? i.options.getString('motivo')?.trim() || 'Liberado pela equipe' : textoObrigatorio(i.options.getString('motivo')); const ate = abrir ? null : prazoTranca(ctx, i.options.getString('duracao'));
+  const motivo = abrir ? i.options.getString('motivo')?.trim() || 'Liberado pela equipe' : textoObrigatorio(i.options.getString('motivo'));
   if (sub === 'canal') {
     const c = i.options.getChannel('canal') ?? i.channel;
     if (!TRANCAVEIS.includes(c.type)) throw new Error('Use em um canal, não em um tópico.');
     exigir(ctx, i.member, 'ManageChannels', c);
     const p = !abrir && naoTrancar(ctx, c);
     if (p) throw new Error(`${c} não pode ser trancado: ${p}.`);
-    return trancarVarios(i, ctx, [c], abrir, motivo, `${c}`, ate);
+    return trancarVarios(i, ctx, [c], abrir, motivo, `${c}`);
   }
   exigir(ctx, i.member, 'ManageChannels');
   const cat = sub === 'categoria' ? i.options.getChannel('categoria') : null;
   if (cat) exigir(ctx, i.member, 'ManageChannels', cat);
   const canais = [...i.guild.channels.cache.values()].filter((c) => TRANCAVEIS.includes(c.type) && (!cat || c.parentId === cat.id) && (!abrir || estaTrancado(ctx, c)));
   if (!canais.length) return i.editReply(abrir ? 'Nenhum canal trancado por mim aqui.' : 'Nenhum canal para trancar.');
-  if (abrir || cat) return trancarVarios(i, ctx, canais, abrir, motivo, cat ? `categoria ${cat.name}` : 'servidor inteiro', ate);
-  return i.editReply({ embeds: [ctx.embed('Trancar o servidor inteiro?', `Até **${canais.length} canais** ficam só para leitura. As permissões atuais são salvas e voltam com \`/destrancar servidor\`.\n**Motivo:** ${motivo}${ate ? `\n**Reabre:** ${quando(ate, 'R')}` : ''}`, 'grave')], components: [confirmar(i, ctx, { tipo: 'trancar', motivo, ate }, 'Trancar tudo')] });
+  if (abrir || cat) return trancarVarios(i, ctx, canais, abrir, motivo, cat ? `categoria ${cat.name}` : 'servidor inteiro');
+  return i.editReply({ embeds: [ctx.embed('Trancar o servidor inteiro?', `Até **${canais.length} canais** ficam só para leitura. As permissões atuais são salvas e voltam com \`/destrancar servidor\`.\n**Motivo:** ${motivo}`, 'grave')], components: [confirmar(i, ctx, { tipo: 'trancar', motivo }, 'Trancar tudo')] });
 }
 
 // ---- denúncias ----
@@ -652,7 +631,6 @@ async function decidirDenuncia(i, ctx, acao, id, motivo) {
 const cmd = (nome, desc) => new SlashCommandBuilder().setName(nome).setDescription(desc);
 const oUsuario = (desc = 'Pessoa (aceita ID de quem já saiu)') => (o) => o.setName('usuario').setDescription(desc).setRequired(true);
 const oMotivo = (obrigatorio = true) => (o) => o.setName('motivo').setDescription('Motivo').setRequired(obrigatorio).setMaxLength(1000);
-const oPrazo = (o) => o.setName('duracao').setDescription('Reabre sozinho depois: 30m, 2h, 1d').setMaxLength(20);
 const oDuracao = (desc) => (o) => o.setName('duracao').setDescription(desc).setMaxLength(20);
 const oApagar = (o) => o.setName('apagar').setDescription('Apagar mensagens recentes da pessoa').addChoices({ name: 'Não apagar', value: 0 }, { name: 'Última hora', value: 3600 }, { name: 'Últimas 24 horas', value: 86400 }, { name: 'Últimos 7 dias', value: 604800 });
 const oCanais = (s, desc) => { for (const n of ['canal', 'canal2', 'canal3', 'canal4', 'canal5']) s.addChannelOption((o) => o.setName(n).setDescription(n === 'canal' ? desc : 'Mais um canal').addChannelTypes(...TIPOS_LIMPAR)); return s; };
@@ -664,7 +642,7 @@ const lerId = (t) => { const id = /^\s*(?:<@!?)?(\d{17,20})>?\s*$/.exec(t ?? '')
 const comandos = [
   { dados: cmd('punir', 'Avisa, silencia, expulsa ou bane, com registro e mensagem privada')
     .addSubcommand((s) => s.setName('avisar').setDescription('Dá um aviso').addUserOption(oUsuario('Membro')).addStringOption(oMotivo()))
-    .addSubcommand((s) => s.setName('silenciar').setDescription('Impede de falar. Sem duração, vale até alguém perdoar').addUserOption(oUsuario('Membro')).addStringOption(oMotivo()).addStringOption(oDuracao('Ex.: 10m, 2h, 7d. Vazio = permanente')))
+    .addSubcommand((s) => s.setName('silenciar').setDescription('Impede de falar por um tempo').addUserOption(oUsuario('Membro')).addStringOption(oMotivo()).addStringOption(oDuracao('Ex.: 10m, 2h, 7d. Vazio = permanente')))
     .addSubcommand((s) => s.setName('expulsar').setDescription('Expulsa; a pessoa pode voltar').addUserOption(oUsuario('Membro')).addStringOption(oMotivo()).addBooleanOption((o) => o.setName('convite').setDescription('Enviar um convite de 1 uso que vale 7 dias')))
     .addSubcommand((s) => s.setName('banir').setDescription('Bane, mesmo quem já saiu').addUserOption(oUsuario()).addStringOption(oMotivo()).addStringOption(oDuracao('Ex.: 7d, 1a. Vazio = permanente')).addIntegerOption(oApagar))
     .addSubcommand((s) => s.setName('softban').setDescription('Expulsa e apaga as mensagens das últimas 24 h').addUserOption(oUsuario('Membro')).addStringOption(oMotivo()).addBooleanOption((o) => o.setName('convite').setDescription('Enviar um convite de 1 uso que vale 7 dias')))
@@ -689,12 +667,14 @@ const comandos = [
     if (sub === 'banir') o.apagarSegundos = i.options.getInteger('apagar') ?? 0;
     return i.editReply({ content: await punir(i, ctx, alvo.id, tipo, o), ...semPing });
   } },
-  { dados: cmd('perdoar', 'Retira uma punição')
+  { dados: cmd('perdoar', 'Retira uma punição ou anula um caso')
     .addSubcommand((s) => s.setName('banimento').setDescription('Desbane pelo ID').addStringOption((o) => o.setName('id').setDescription('ID da pessoa').setRequired(true).setMaxLength(25)).addStringOption(oMotivo()))
     .addSubcommand((s) => s.setName('silenciamento').setDescription('Deixa a pessoa falar de novo').addUserOption(oUsuario()).addStringOption(oMotivo()))
-    .addSubcommand((s) => s.setName('quarentena').setDescription('Tira da quarentena e devolve os cargos').addUserOption(oUsuario()).addStringOption(oMotivo())),
+    .addSubcommand((s) => s.setName('quarentena').setDescription('Tira da quarentena e devolve os cargos').addUserOption(oUsuario()).addStringOption(oMotivo()))
+    .addSubcommand((s) => s.setName('caso').setDescription('Anula um caso, que deixa de contar').addIntegerOption(oNumero).addStringOption(oMotivo())),
   permissao: 'staff', async executar(i, ctx) {
     const sub = i.options.getSubcommand(); const motivo = textoObrigatorio(i.options.getString('motivo'));
+    if (sub === 'caso') return i.editReply(await anularCaso(i, ctx, i.options.getInteger('numero'), motivo));
     const tipo = { banimento: 'ban', silenciamento: 'timeout', quarentena: 'quarentena' }[sub];
     exigir(ctx, i.member, PERM_TIPO[tipo]);
     const id = sub === 'banimento' ? lerId(i.options.getString('id')) : i.options.getUser('usuario').id;
@@ -715,7 +695,6 @@ const comandos = [
     const c = lerCaso(ctx, i.guildId, n);
     if (sub === 'ver') return i.editReply({ embeds: [ctx.embed(`Caso #${n}`, `**Usuário:** <@${c.usuario}> (\`${c.usuario}\`)\n**Origem:** ${c.origem ?? 'manual'}\n\n${textoCaso(ctx, c, 1000)}`)] });
     const motivo = textoObrigatorio(i.options.getString('motivo'));
-    if (c.usuario === i.user.id) throw new Error('Você não pode editar um caso seu.');
     if (c.autor !== i.user.id && !i.member.permissions.has(P.ManageGuild)) throw new Error('Só quem criou o caso ou quem tem Gerenciar servidor pode editar.');
     ctx.db.run('UPDATE casos SET motivo = ? WHERE guild = ? AND numero = ?', motivo, i.guildId, n);
     await ctx.log(i.guild, `Caso #${n} editado`, `**Por:** <@${i.user.id}>\n**Antes:** ${c.motivo}\n**Depois:** ${motivo}`);
@@ -765,11 +744,10 @@ const comandos = [
     .addSubcommand((s) => s.setName('mutar').setDescription('Fecha o microfone de uma pessoa').addUserOption(oUsuario('Pessoa em call')).addStringOption(oMotivo(false)))
     .addSubcommand((s) => s.setName('desmutar').setDescription('Libera o microfone de uma pessoa').addUserOption(oUsuario('Pessoa em call')).addStringOption(oMotivo(false))), permissao: 'staff', executar: comandoVoz },
   ...[false, true].map((abrir) => ({ dados: cmd(abrir ? 'destrancar' : 'trancar', abrir ? 'Devolve as permissões de antes da tranca' : 'Deixa canais só para leitura, guardando as permissões atuais')
-    .addSubcommand((s) => s.setName('canal').setDescription(abrir ? 'Reabre um canal, com as permissões de antes' : 'Deixa um canal só para leitura').addStringOption(oMotivo(!abrir)).addChannelOption((o) => o.setName('canal').setDescription('Canal (padrão: este)').addChannelTypes(...TRANCAVEIS)).addStringOption(oPrazo))
-    .addSubcommand((s) => { s.setName('categoria').setDescription(abrir ? 'Reabre os canais de uma categoria' : 'Deixa uma categoria inteira só para leitura').addChannelOption((o) => o.setName('categoria').setDescription('Categoria').setRequired(true).addChannelTypes(ChannelType.GuildCategory)).addStringOption(oMotivo(!abrir)); if (!abrir) s.addStringOption(oPrazo); return s; })
-    .addSubcommand((s) => s.setName('servidor').setDescription(abrir ? 'Reabre o servidor inteiro' : 'Deixa o servidor inteiro só para leitura').addStringOption(oMotivo(!abrir)).addStringOption(oPrazo)),
-  permissao: 'staff', executar: (i, ctx) => comandoTranca(i, ctx, abrir) })).map((c, k) => { const j = c.dados; if (k === 0) j.addSubcommand((s) => s.setName('lista').setDescription('Mostra os canais trancados, por quem e até quando')); else for (const s of j.options) s.options = s.options.filter((o) => o.name !== 'duracao'); return c; }),
-  { dados: cmd('punidos', 'Quem está silenciado, em quarentena ou banido com prazo agora'), permissao: 'staff', executar: (i, ctx) => i.editReply(telaPunidos(ctx, i.guild, 0)) },
+    .addSubcommand((s) => s.setName('canal').setDescription('Um canal').addStringOption(oMotivo(!abrir)).addChannelOption((o) => o.setName('canal').setDescription('Canal (padrão: este)').addChannelTypes(...TRANCAVEIS)))
+    .addSubcommand((s) => { s.setName('categoria').setDescription('Todos os canais de uma categoria').addChannelOption((o) => o.setName('categoria').setDescription('Categoria').setRequired(true).addChannelTypes(ChannelType.GuildCategory)).addStringOption(oMotivo(!abrir)); return s; })
+    .addSubcommand((s) => s.setName('servidor').setDescription('O servidor inteiro').addStringOption(oMotivo(!abrir))),
+  permissao: 'staff', executar: (i, ctx) => comandoTranca(i, ctx, abrir) })),
   { dados: cmd('equipe', 'Acompanha as ações da equipe').addSubcommand((s) => s.setName('resumo').setDescription('Ações por moderador em um período')
     .addStringOption((o) => o.setName('periodo').setDescription('Padrão: 7d. Ex.: 24h, 30d').setMaxLength(10)).addUserOption((o) => o.setName('moderador').setDescription('Só desta pessoa'))),
   permissao: 'staff', async executar(i, ctx) {
@@ -827,7 +805,7 @@ module.exports = {
 CREATE TABLE IF NOT EXISTS moderacao_notas (id INTEGER PRIMARY KEY AUTOINCREMENT, guild TEXT, usuario TEXT, autor TEXT, texto TEXT, criado_em INTEGER);
 CREATE INDEX IF NOT EXISTS moderacao_notas_usuario ON moderacao_notas (guild, usuario);
 CREATE TABLE IF NOT EXISTS moderacao_degraus (guild TEXT, caso INTEGER, criado_em INTEGER, PRIMARY KEY (guild, caso));
-CREATE TABLE IF NOT EXISTS moderacao_trancas (guild TEXT, canal TEXT, estado TEXT, motivo TEXT, autor TEXT, criado_em INTEGER, ate INTEGER, PRIMARY KEY (guild, canal));
+CREATE TABLE IF NOT EXISTS moderacao_trancas (guild TEXT, canal TEXT, estado TEXT, motivo TEXT, autor TEXT, criado_em INTEGER, PRIMARY KEY (guild, canal));
 CREATE TABLE IF NOT EXISTS moderacao_denuncias (id INTEGER PRIMARY KEY AUTOINCREMENT, guild TEXT, alvo TEXT, alvo_staff INTEGER DEFAULT 0, canal TEXT, mensagem TEXT, trecho TEXT,
   status TEXT DEFAULT 'aberta', responsavel TEXT, acoes TEXT, apagada INTEGER DEFAULT 0, alerta_canal TEXT, alerta_msg TEXT, criado_em INTEGER);
 CREATE INDEX IF NOT EXISTS moderacao_denuncias_msg ON moderacao_denuncias (guild, mensagem);
@@ -839,7 +817,6 @@ CREATE INDEX IF NOT EXISTS casos_autor ON casos (guild, autor, criado_em);`,
     if (acao === 'dn') return receberDenuncia(i, ctx, a);
     exigir(ctx, i.member);
     if (acao === 'nao') { resgatar(ctx, a, i); return i.update({ content: 'Cancelado.', embeds: [], components: [] }); }
-    if (acao === 'pg') return i.update(telaPunidos(ctx, i.guild, Number(a)));
     if (acao === 'l') return painelLimpar(i, ctx, a, b);
     if (['bp', 'bs', 'bd'].includes(acao)) return componenteBanidos(i, ctx, acao, a, b);
     if (acao === 'pu') return modalPunir(i, ctx, a, b);
@@ -855,14 +832,14 @@ CREATE INDEX IF NOT EXISTS casos_autor ON casos (guild, autor, criado_em);`,
     if (p.tipo === 'menor') {
       exigir(ctx, i.member, 'BanMembers');
       await i.update({ content: 'Trabalhando…', embeds: [], components: [] });
-      return i.editReply({ content: await punir(i, ctx, p.alvo, 'ban', { motivo: 'Servidor só para maiores de 18 anos', duracao: p.duracao, origem: 'menor de idade', mensagem: mensagemMenor(ctx, i.guild, p.duracao) }), ...semPing });
+      return i.editReply({ content: await punir(i, ctx, p.alvo, 'ban', { motivo: 'Servidor só para maiores de 18 anos', duracao: p.duracao, mensagem: mensagemMenor(ctx, i.guild, p.duracao) }), ...semPing });
     }
     exigir(ctx, i.member, 'ManageChannels');
     await i.update({ content: 'Trancando…', embeds: [], components: [] });
-    return trancarVarios(i, ctx, [...i.guild.channels.cache.values()].filter((c) => TRANCAVEIS.includes(c.type)), false, p.motivo, 'servidor inteiro', p.ate);
+    return trancarVarios(i, ctx, [...i.guild.channels.cache.values()].filter((c) => TRANCAVEIS.includes(c.type)), false, p.motivo, 'servidor inteiro');
   },
   // Canal apagado mantém a tranca por 30 dias: se um backup o recriar trancado, /destrancar ainda funciona.
-  tarefas: [{ cada: MIN, fn: vencerTrancas }, { cada: 6 * HORA, fn(ctx) {
+  tarefas: [{ cada: 6 * HORA, fn(ctx) {
     // Denúncias guardam quem denunciou: não ficam para sempre.
     const antes = ctx.agora() - 180 * DIA;
     ctx.db.run('DELETE FROM moderacao_denunciantes WHERE denuncia IN (SELECT id FROM moderacao_denuncias WHERE criado_em < ?)', antes);
@@ -878,8 +855,6 @@ CREATE INDEX IF NOT EXISTS casos_autor ON casos (guild, autor, criado_em);`,
     return 'Moderação ligada';
   },
   preparar(ctx) {
-    if (!ctx.db.all('PRAGMA table_info(moderacao_trancas)').some((x) => x.name === 'ate')) ctx.db.exec('ALTER TABLE moderacao_trancas ADD COLUMN ate INTEGER'); // banco de antes do prazo
-    ctx.trancados = (gid) => new Set(ctx.db.all('SELECT canal FROM moderacao_trancas WHERE guild = ?', gid).map((x) => x.canal));
     ctx.bus.on('idsTrocados', ({ guild, mapa }) => {
       for (const l of ctx.db.all('SELECT canal, estado FROM moderacao_trancas WHERE guild = ?', guild.id)) {
         const canal = mapa.get(l.canal) ?? l.canal; const estado = JSON.stringify(JSON.parse(l.estado).map((a) => ({ ...a, id: mapa.get(a.id) ?? a.id })));

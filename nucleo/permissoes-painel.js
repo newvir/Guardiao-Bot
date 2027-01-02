@@ -121,18 +121,9 @@ async function executar(guild, itens, motivo) {
 const fotografar = (guild, itens) => itens.map(({ canal, alvo, mudar }) => {
   const c = guild.channels.cache.get(canal);
   return c.permissionOverwrites.cache.has(alvo)
-    ? { canal, alvo, feito: mudar, mudar: Object.fromEntries(Object.keys(mudar).map((p) => [p, estadoDe(c, alvo, p)])) }
-    : { canal, alvo, feito: mudar, apagar: true };
+    ? { canal, alvo, mudar: Object.fromEntries(Object.keys(mudar).map((p) => [p, estadoDe(c, alvo, p)])) }
+    : { canal, alvo, apagar: true };
 }).reverse();
-// Volta só o que ainda está como o painel deixou: a regra que alguém pôs depois não some. Sem "feito" (histórico antigo), volta tudo, como era.
-function paraDesfazer(guild, itens, naoReabrir) {
-  return itens.map((x) => {
-    const c = guild.channels.cache.get(x.canal); if (!c) return null; const abre = (p, v) => v === true && p === 'ViewChannel' && x.alvo === guild.id && naoReabrir(c);
-    if (!x.feito) return x.apagar ? x : { ...x, mudar: Object.fromEntries(Object.entries(x.mudar).map(([p, v]) => [p, abre(p, v) ? null : v])) };
-    const mudar = Object.fromEntries(Object.entries(x.feito).filter(([p, v]) => estadoDe(c, x.alvo, p) === v).map(([p]) => { const v = x.apagar ? null : x.mudar[p]; return [p, abre(p, v) ? null : v]; })); if (!Object.keys(mudar).length) return null;
-    const o = c.permissionOverwrites.cache.get(x.alvo); const nossos = Object.keys(mudar).reduce((n, p) => n | P[p], 0n); return x.apagar && o && !((o.allow.bitfield | o.deny.bitfield) & ~nossos) ? { canal: x.canal, alvo: x.alvo, apagar: true } : { canal: x.canal, alvo: x.alvo, mudar };
-  }).filter(Boolean);
-}
 
 const simbolo = (v) => (v === true ? '✅' : v === false ? '❌' : '➖');
 const mencao = (guild, id) => (id === guild.id ? '@everyone' : id === guild.members.me.id ? 'eu (bot)' : `<@&${id}>`);
@@ -193,7 +184,7 @@ const chave = (i) => `${i.guildId}:${i.user.id}`;
 const abrir = (i) => { const s = novaSessao(); sessoes.set(chave(i), s); return painel(s); };
 
 // historico: { ler(), salvar(lista) }; verif: estado da verificação; ocupados: trava por servidor.
-async function interagir(i, { verif, historico, ocupados, fechado = false, naoReabrir = () => false }) {
+async function interagir(i, { verif, historico, ocupados }) {
   const acao = i.customId.split(':')[1];
   const { guild } = i;
   let s = sessoes.get(chave(i));
@@ -212,7 +203,6 @@ async function interagir(i, { verif, historico, ocupados, fechado = false, naoRe
     if (!plano.itens.length) return i.update(painel(s, 'Já está tudo assim. Nada a mudar.'));
     return i.update(telaPrevia(guild, plano));
   } else if (acao === 'aplicar' || acao === 'desfazer') {
-    if (fechado) return i.update(painel(s, '⚠️ O servidor está fechado. Use `/servidor reabrir` antes.'));
     if (ocupados.has(guild.id)) return i.update(painel(s, 'Já há uma mudança em andamento.'));
     ocupados.add(guild.id);
     try {
@@ -221,7 +211,7 @@ async function interagir(i, { verif, historico, ocupados, fechado = false, naoRe
       if (acao === 'desfazer') {
         const ultima = pilha.at(-1);
         if (!ultima) return i.editReply(painel(s, 'Não há nada para desfazer.'));
-        const r = await executar(guild, paraDesfazer(guild, ultima.itens, naoReabrir), `Desfeito por ${i.user.tag}`);
+        const r = await executar(guild, ultima.itens, `Desfeito por ${i.user.tag}`);
         if (!r.erros.length) historico.salvar(pilha.slice(0, -1));
         return i.editReply(painel(s, r.erros.length ? `⚠️ Desfiz ${r.feitos}, mas falhou em:\n${r.erros.slice(0, 8).join('\n')}` : `Desfeito: **${ultima.nome}**.`));
       }

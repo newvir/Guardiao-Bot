@@ -186,7 +186,7 @@ async function textoContador(ctx, guild, c) {
     else if (k === 'online') v[k] = num(guild.presences.cache.filter((p) => ['online', 'idle', 'dnd'].includes(p.status) && !ctx.client.users.cache.get(p.userId)?.bot).size); else if (k === 'na_call') v[k] = num(guild.voiceStates.cache.filter((s) => s.channelId && s.channelId !== guild.afkChannelId && !s.member?.user.bot).size);
     else if (k === 'meta') v[k] = num(c.meta ?? 0); else if (k === 'faltam') v[k] = num(Math.max(0, (c.meta ?? 0) - guild.memberCount));
     else if (k.startsWith('msgs_')) v[k] = num(conta.soma(guild, N.periodo({ msgs_hoje: 'hoje', msgs_semana: 'semana', msgs_mes: 'mes', msgs_total: 'sempre' }[k], dia)).msgs); else if (k.startsWith('call_')) v[k] = horasDe({ call_hoje: 'hoje', call_semana: 'semana', call_mes: 'mes', call_total: 'sempre' }[k]);
-    else if (k === 'top_msgs' || k === 'top_call') { const l = conta.ranking(guild, N.periodo('semana', dia), k === 'top_msgs' ? 'msgs' : 'voz', 'usuario')[0]; v[k] = l ? (await membroOuNada(ctx, guild, l.id))?.displayName ?? '—' : '—'; }
+    else if (k === 'top_msgs' || k === 'top_call') { const l = conta.ranking(guild, N.periodo('semana', dia), k === 'top_msgs' ? 'msgs' : 'voz', 'usuario')[0]; v[k] = l ? (await guild.members.fetch(l.id).catch(() => null))?.displayName ?? '—' : '—'; }
     else if (k === 'impulsos') v[k] = num(guild.premiumSubscriptionCount ?? 0); else if (k === 'canais') v[k] = num(guild.channels.cache.filter((q) => q.type !== C.GuildCategory && !q.isThread()).size); else if (k === 'cargos') v[k] = num(guild.roles.cache.size - 1);
     else if (k === 'data') v[k] = `${p2(x.d)}/${p2(x.m + 1)}`; else if (k === 'hora') v[k] = `${p2(hora)}h`; else if (k === 'dia_semana') v[k] = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'][(dia + 3) % 7];
   }
@@ -246,8 +246,6 @@ async function merecem(ctx, guild, r) {
   return new Set([...new Set([...ms.keys(), ...vz.keys()])].filter(bate));
 }
 const avisados = new Set();
-// Quem saiu continua nos números. Sem esta memória, cada regra perguntaria por ele ao Discord a cada 15 minutos, para sempre.
-const fora24 = new Map(); const membroOuNada = async (ctx, guild, id) => { const k = `${guild.id}:${id}`; if ((fora24.get(k) ?? 0) > ctx.agora()) return null; const m = guild.members.cache.get(id) ?? await guild.members.fetch(id).catch((e) => { if ([10007, 10013].includes(e.code)) { fora24.set(k, ctx.agora() + DIA); if (fora24.size > 5000) fora24.delete(fora24.keys().next().value); } return null; }); return m; };
 async function aplicarRegra(ctx, guild, x) {
   const r = JSON.parse(x.regra); const cargo = guild.roles.cache.get(x.cargo); if (!cargo?.editable) return { deu: [], tirou: 0, erro: cargo ? 'o cargo está acima do meu' : 'o cargo foi apagado' };
   // O cargo pode ter ganhado poder depois que a regra foi criada: confere a cada entrega.
@@ -260,12 +258,12 @@ async function aplicarRegra(ctx, guild, x) {
   const ganhos = new Set(ctx.db.all('SELECT usuario FROM estatisticas_ganhos WHERE regra = ?', x.id).map((l) => l.usuario));
   for (const id of ok) {
     if (vezes >= LIMITE) break; if (ganhos.has(id) && guild.members.cache.get(id)?.roles.cache.has(cargo.id)) continue;
-    const m = await membroOuNada(ctx, guild, id); if (!m || m.user.bot || m.roles.cache.has(cargo.id) || ctx.emQuarentena(guild.id, id) || (fora.length && m.roles.cache.hasAny(...fora))) continue;
+    const m = guild.members.cache.get(id) ?? await guild.members.fetch(id).catch(() => null); if (!m || m.user.bot || m.roles.cache.has(cargo.id) || ctx.emQuarentena(guild.id, id) || (fora.length && m.roles.cache.hasAny(...fora))) continue;
     vezes++; if (await m.roles.add(cargo, 'Cargo por atividade').then(() => true, () => false)) { ctx.db.run('INSERT OR IGNORE INTO estatisticas_ganhos VALUES (?, ?)', x.id, id); deu.push(id); }
   }
   // Só tira de quem recebeu do bot. Quem ganhou o cargo de um administrador fica com ele.
   if (!r.permanente) for (const id of ganhos) {
-    if (ok.has(id)) continue; if (vezes >= LIMITE) break; let m = guild.members.cache.get(id); if (!m) try { m = await ctx.buscarMembro(guild, id); } catch { continue; }
+    if (ok.has(id)) continue; if (vezes >= LIMITE) break; const m = guild.members.cache.get(id) ?? await guild.members.fetch(id).catch(() => null);
     if (m?.roles.cache.has(cargo.id)) { vezes++; if (!await m.roles.remove(cargo, 'Deixou de atingir a atividade').then(() => true, () => false)) continue; tirou++; } ctx.db.run('DELETE FROM estatisticas_ganhos WHERE regra = ? AND usuario = ?', x.id, id);
   }
   const canal = guild.channels.cache.get(ctx.cfg(guild.id, 'estatisticas').canalCargos);
@@ -379,7 +377,7 @@ module.exports = {
         if (s === 'canal') return i.editReply(await comImagem(ctx, i, await telaCanal(ctx, i, i.user.id, (i.options.getChannel('canal') ?? (i.channel.isThread() ? i.channel.parent : i.channel)).id, p)));
         const u = i.options.getUser('pessoa') ?? i.user; if (u.bot) return i.editReply('Bots não entram na conta.'); return i.editReply(await comImagem(ctx, i, await telaMembro(ctx, i, i.user.id, u.id, p)));
       } },
-    { dados: cmd('privacidade', 'Mostra o que o bot guarda sobre você e deixa baixar ou apagar'), permissao: 'todos',
+    { dados: cmd('privacidade', 'Escolhe se você entra nas estatísticas deste servidor'), permissao: 'todos',
       executar: (i, ctx) => i.editReply(telaPrivacidade(ctx, i)) },
     { dados: cmd('contador', 'Canais que mostram números no nome')
       .addSubcommand((s) => s.setName('criar').setDescription('Cria um canal contador').addStringOption((o) => o.setName('texto').setDescription('Escolha um pronto ou escreva o seu, como: Membros: {membros}').setRequired(true).setMaxLength(100).setAutocomplete(true)).addRoleOption((o) => o.setName('cargo').setDescription('Para usar {cargo}')).addIntegerOption((o) => o.setName('meta').setDescription('Para usar {meta} e {faltam}').setMinValue(1).setMaxValue(10_000_000)))
@@ -486,7 +484,7 @@ module.exports = {
     messageCreate: (ctx, m) => conta.mensagem(m),
     messageReactionAdd(ctx, r, u) { const g = r.message.guild; if (g && !u.bot && u.id !== ctx.client.user.id && !conta.ehPrivado(g.id, u.id)) conta.reacao(g, r.emoji); },
     voiceStateUpdate: (ctx, a, d) => conta.acertarVoz(d.guild),
-    guildMemberAdd(ctx, m) { fora24.delete(`${m.guild.id}:${m.id}`); mudouMembro(ctx, m.guild, 'entrou'); if (!m.user.bot) chegou.add(m.guild.id); },
+    guildMemberAdd(ctx, m) { mudouMembro(ctx, m.guild, 'entrou'); if (!m.user.bot) chegou.add(m.guild.id); },
     guildMemberRemove: (ctx, m) => mudouMembro(ctx, m.guild, 'saiu'),
     guildCreate: (ctx, g) => iniciar(ctx, g), guildDelete(ctx, g) { conta.esquecerGuild(g.id); cheios.delete(g.id); convites.delete(g.id); },
     channelDelete(ctx, c) { ctx.db.run('DELETE FROM estatisticas_contadores WHERE canal = ?', c.id); conta.limparCache(); },
@@ -507,8 +505,7 @@ module.exports = {
       const grupos = ['msgs', 'voz'].filter((t) => !completar || !ctx.db.get('SELECT 1 AS x FROM estatisticas_cargos WHERE guild = ? AND json_extract(regra, \'$.nivel\') = ?', guild.id, t)).map((t) => [t, e[t].map((x) => ({ ...x, cargo: guild.roles.cache.find((c) => c.name.toLowerCase() === x.nome.toLowerCase()) }))]); const p = cargoRuim(ctx, i, grupos.flatMap(([, x]) => x), []); if (p) throw new Error(p);
       for (const [nivel, x] of grupos) { await criarNiveis(ctx, i, x, { nivel, dias: 0, acumular: false }); for (const q of x) ctx.insigniaPronta?.(guild.id, q.cargo.id, q.arte); } return true;
     };
-    ctx.gravarContagem = () => conta.gravar(); ctx.sairDaContagem = (guild, uid) => { conta.privar(guild.id, uid, true); conta.acertarVoz(guild); };
-    conta = criar(ctx); parando = false; importando = null; fora24.clear(); convites.clear(); chegou.clear(); cheios.clear();
+    conta = criar(ctx); parando = false; importando = null; convites.clear(); chegou.clear(); cheios.clear();
     // Números de uma pessoa para o cartão do /perfil. null: desligado ou a pessoa pediu para sair.
     ctx.numerosDe = (guild, uid, dias = 14) => {
       if (!ctx.cfg(guild.id, 'estatisticas').ativo || conta.ehPrivado(guild.id, uid)) return null; const { dia: hoje } = conta.agoraEm(guild.id); const sempre = N.periodo('sempre', hoje); // o ranking já traz o total de cada um: não precisa somar de novo
@@ -527,9 +524,8 @@ module.exports = {
 };
 const criar = N.criarContagem;
 function telaPrivacidade(ctx, i) {
-  const fora = conta.ehPrivado(i.guildId, i.user.id); const ligada = ctx.cfg(i.guildId, 'estatisticas').ativo; const dados = linha(...ctx.modulos.get('dados').botoes());
-  if (!ligada) return { content: '', embeds: [ctx.embed('Sua privacidade', 'Este servidor não conta mensagens nem tempo em call.\n\nVocê pode baixar ou apagar o resto que guardo sobre você, como aniversário, perfil e triagem.')], components: [dados] };
-  return { content: '', embeds: [ctx.embed('Sua privacidade', fora ? 'Você está **fora** das estatísticas deste servidor. Nada seu é contado nem aparece no ranking.' : 'Você **entra** nas estatísticas deste servidor.\n\n**O que guardo:** quantas mensagens você manda e quanto tempo fica em call, por dia e por canal. O texto das mensagens não entra aqui.\n\nSe sair, seus números são apagados e **não voltam**.\n\nOs outros botões baixam ou apagam tudo o que guardo sobre você aqui.')], components: [linha(fora ? botao('pv:n', 'Voltar a participar', ButtonStyle.Success) : botao('pv:s', 'Sair e apagar meus números')), dados] };
+  const fora = conta.ehPrivado(i.guildId, i.user.id);
+  return { content: '', embeds: [ctx.embed('Sua privacidade', fora ? 'Você está **fora** das estatísticas deste servidor. Nada seu é contado nem aparece no ranking.' : 'Você **entra** nas estatísticas deste servidor.\n\n**O que guardo:** quantas mensagens você manda e quanto tempo fica em call, por dia e por canal. O texto das mensagens não entra aqui.\n\nSe sair, seus números são apagados e **não voltam**.')], components: [linha(fora ? botao('pv:n', 'Voltar a participar', ButtonStyle.Success) : botao('pv:s', 'Sair e apagar meus números', ButtonStyle.Danger))] };
 }
 function mudouMembro(ctx, guild, coluna) {
   if (!ctx.cfg(guild.id, 'estatisticas').ativo) return; const { dia } = conta.agoraEm(guild.id);

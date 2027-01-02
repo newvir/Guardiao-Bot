@@ -55,9 +55,6 @@ function comparar(a, b) {
 }
 
 // ---- análise ----
-// Conta de propaganda costuma usar o próprio nome como link. NFKC desfaz letras enfeitadas. Ponto é comum em nome de usuário, então lá só vale endereço completo ou .com; em final curto (ana.me), só com barra.
-const LINK = /https?:\/\/|\bt\.me\/|\bwww\.|\bdiscord(?:app)?\.(?:gg|com)\b|(?:^|[^a-z0-9.-])[a-z0-9-]{2,}(?:\.[a-z0-9-]+)*\.(?:(?:com|net|org|xyz|link|site|online|shop|store|click|club)(?:\.br)?(?![\p{L}\p{N}-])|[a-z]{2,10}\/\S)/iu; const LINK_USUARIO = /^(?:www\.|(?:tinder|telegram|onlyfans|privacy|instagram|tiktok|discord|whatsapp)\.(?:com|gg|me))|[a-z0-9_]\.(?:com|net)(?:\.br)?$/i;
-const linkNoNome = (user, apelido) => { const n = (s) => String(s ?? '').normalize('NFKC').replace(/[\u200b-\u200f\u2060\ufeff]/g, ''); return [apelido, user.globalName].find((x) => x && LINK.test(n(x))) ?? (LINK_USUARIO.test(n(user.username)) ? user.username : null); };
 const nomesDe = (user, apelido) => [...new Set([user.username, user.globalName, apelido].filter(Boolean))];
 function analisar(ctx, guildId, user, { apelido, entrouEm = ctx.agora() } = {}) {
   const cfg = ctx.cfg(guildId, 'entrada'); const sinais = [];
@@ -70,7 +67,6 @@ function analisar(ctx, guildId, user, { apelido, entrouEm = ctx.agora() } = {}) 
   const idade = Math.max(0, entrouEm - user.createdTimestamp);
   if (idade < cfg.idadeMinimaDias * DIA) add(idade < DIA ? 35 : 25, `Conta tinha só ${textoDuracao(idade)} ao entrar (mínimo: ${cfg.idadeMinimaDias} dias)`);
   if (!user.avatar) add(10, 'Sem avatar');
-  const link = linkNoNome(user, apelido); if (link) add(40, `Nome com link: "${limpo(cortar(link, 60)).replaceAll('.', '․')}"`, 'forte'); // o ponto trocado não vira link clicável no alerta
 
   const bans = ctx.db.all('SELECT * FROM entrada_banidos WHERE guild = ? AND em >= ? AND usuario <> ? ORDER BY em DESC LIMIT ?', guildId, ctx.agora() - cfg.memoriaBansDias * DIA, user.id, MAX_BANIDOS);
   let nome = null; let foto = null;
@@ -208,7 +204,6 @@ function avaliarRaid(ctx, guildId, cfg) {
   return { ativa: true, nova: !ativa, n, desde };
 }
 async function iniciarRaid(ctx, guild, cfg, { n, desde }) {
-  ctx.bus.emit('ataque', { guild, ataque: 'raid', sinais: [`${n} contas em ${cfg.raidSegundos} s`] });
   const feito = { avisar: 'Nada foi alterado.', quarentena: 'Quem entrou agora e quem entrar nos próximos minutos vai para a quarentena.', panico: 'Estou ligando o modo pânico.' }[cfg.raidAcao];
   await ctx.alertar(guild, '🚨 Possível raid', `**${n} contas** entraram em ${cfg.raidSegundos} s.\n${feito}\n\nPara tratar todos de uma vez: \`/limpar-raid\`.`, 'grave', { components: [linha(
     ...(cfg.raidAcao === 'panico' ? [] : [botao('en:pan:on', 'Ligar modo pânico', ButtonStyle.Danger)]), botao('en:raid:ok', 'É legítimo (ignorar por 1 h)'))] });
@@ -233,7 +228,6 @@ async function avaliarQuieta(ctx, guild, cfg) {
   const serie = s && s.n >= Math.max(4, Math.ceil(cfg.quietaQtd / 3));
   if (n < cfg.quietaQtd && !serie) return;
   ctx.db.run('INSERT INTO entrada_raids (guild, quieta_em) VALUES (?, ?) ON CONFLICT DO UPDATE SET quieta_em = excluded.quieta_em', guild.id, agora);
-  ctx.bus.emit('ataque', { guild, ataque: 'lenta', sinais: [`${n} contas novas em ${cfg.quietaHoras} h`] });
   await ctx.alertar(guild, 'Entradas incomuns', [`Nas últimas ${cfg.quietaHoras} h:`, `• **${n}** contas novas entraram`, ...(serie ? [`• **${s.n}** têm nome parecido com "${limpo(s.raiz)}"`] : []), '', 'Pode ser uma raid lenta. Nada foi alterado.'].join('\n'), 'aviso', { components: [linha(botao('en:pan:on', 'Ligar modo pânico', ButtonStyle.Danger), botao('en:raid:ok', 'É legítimo (ignorar por 1 h)'))] });
 }
 
@@ -347,12 +341,11 @@ const processarPanico = (ctx, guild) => naFila(`p:${guild.id}`, async () => {
   }
   return r;
 });
-const venceu = new Set(); // pânico que terminou pelo prazo, e não pela equipe
 function criarPanico(ctx) {
   return {
     ativo: (guildId) => ['ligando', 'ligado'].includes(lerPanico(ctx, guildId)?.estado),
     async ligar(guild, motivo, autor) {
-      if (ctx.panico.ativo(guild.id)) return { ok: true, ja: true, falhas: [] }; venceu.delete(guild.id);
+      if (ctx.panico.ativo(guild.id)) return { ok: true, ja: true, falhas: [] };
       const m = ctx.cfg(guild.id, 'entrada').panicoMinutos; const agora = ctx.agora();
       ctx.db.run(`INSERT INTO entrada_panico (guild, estado, ligado_em, desliga_em, autor, motivo) VALUES (?, 'ligando', ?, ?, ?, ?)
         ON CONFLICT DO UPDATE SET estado = 'ligando', ligado_em = excluded.ligado_em, desliga_em = excluded.desliga_em, autor = excluded.autor, motivo = excluded.motivo, tentativas = 0, proxima = 0`,
@@ -362,7 +355,7 @@ function criarPanico(ctx) {
       return { ok: mudancas > 0 || !r.falhas.length, mudancas, ...r };
     },
     async desligar(guild, autor) {
-      if (autor) venceu.delete(guild.id); if (!lerPanico(ctx, guild.id)) return { ok: true, ja: true, falhas: [] };
+      if (!lerPanico(ctx, guild.id)) return { ok: true, ja: true, falhas: [] };
       ctx.db.run("UPDATE entrada_panico SET estado = 'desligando', tentativas = 0, proxima = 0 WHERE guild = ?", guild.id);
       await ctx.log(guild, 'Desligando o modo pânico', `**Por:** ${autor ? `<@${autor.id}>` : 'automático'}`);
       const r = await processarPanico(ctx, guild);
@@ -404,8 +397,6 @@ async function executarLimpeza(i, ctx, { alvos, acao }) {
       if (m ? m.user.bot || ctx.ehStaff(m) : ['kick', 'quarentena'].includes(acao)) { pulados++; continue; }
       const r = acao === 'liberar' ? await soltar(ctx, guild, id, i.member, 'Liberado após a raid')
         : await naFila(`q:${guild.id}`, () => ctx.punir(guild, id, acao, i.member, { motivo: 'Limpeza de raid', origem: 'limpeza de raid', silencioso }));
-      // Anota como nossa, para o Liberar desta mesma limpeza conseguir soltar. A quarentena que a equipe der depois continua fora.
-      if (r.ok && acao === 'quarentena') ctx.db.run('INSERT INTO entrada_quarentenas (guild, usuario, caso, desafio) VALUES (?, ?, ?, 0) ON CONFLICT DO UPDATE SET caso = excluded.caso, desafio = 0, tentativas = 0, resposta = NULL', guild.id, id, r.caso);
       if (r.ok) feitos++; else falhas.set(r.erro, (falhas.get(r.erro) ?? 0) + 1);
     }
   } finally { limpando.delete(guild.id); }
@@ -436,7 +427,6 @@ async function aoEntrar(ctx, m) {
   const raid = avaliarRaid(ctx, guild.id, cfg);
   const tarefas = [];
   if (raid.nova) tarefas.push(iniciarRaid(ctx, guild, cfg, raid));
-  else if (raid.n && cfg.raidAcao === 'panico' && venceu.has(guild.id) && !ctx.panico.ativo(guild.id)) tarefas.push(ctx.panico.ligar(guild, 'A raid continuou depois do prazo', null));
   else if (!raid.ativa) tarefas.push(avaliarQuieta(ctx, guild, cfg));
   if (raid.ativa && cfg.raidAcao === 'quarentena') { if (!raid.nova) tarefas.push(quarentenar(ctx, guild, m.id, 'Entrou durante uma possível raid', { silencioso: true })); }
   else if (cfg.ativo && !ctx.emQuarentena(guild.id, m.id)) tarefas.push(tratarSuspeito(ctx, m, cfg, agora, raid.ativa));
@@ -491,7 +481,7 @@ async function verificarPendencias(ctx) {
     const guild = ctx.client.guilds.cache.get(p.guild);
     if (!guild?.available) continue;
     try {
-      if (p.estado !== 'desligando' && p.desliga_em && p.desliga_em <= agora) { venceu.add(guild.id); await ctx.panico.desligar(guild, null); }
+      if (p.estado !== 'desligando' && p.desliga_em && p.desliga_em <= agora) await ctx.panico.desligar(guild, null);
       else if (p.estado !== 'ligado' && p.proxima <= agora) await processarPanico(ctx, guild);
     } catch (e) { console.error(`[${guild.name}] pânico:`, e.message); }
   }
@@ -648,5 +638,5 @@ CREATE TABLE IF NOT EXISTS entrada_panico_itens (guild TEXT, tipo TEXT, alvo TEX
   },
   // Sem esperar: restaurar muitos canais demora e atrasaria os outros módulos.
   aoLigar(ctx) { verificarPendencias(ctx).catch((e) => console.error('[entrada]', e)); },
-  _teste: { analisar, decidir, comparar, linkNoNome, distancia, raizNome, verificarPendencias, garantirDesafio, quarentenaNossa },
+  _teste: { analisar, decidir, comparar, distancia, raizNome, verificarPendencias, garantirDesafio, quarentenaNossa },
 };
